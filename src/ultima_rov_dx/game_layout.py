@@ -84,6 +84,18 @@ FREE_SPACE: tuple[tuple[int, int], ...] = (
 )
 BANK2_FREE = (file_offset(2, 0x7F34), file_offset(2, 0x8000))
 BANK7_FREE = (file_offset(7, 0x7FF8), file_offset(7, 0x8000))
+BANK3_FREE = (file_offset(3, 0x7F59), file_offset(3, 0x8000))   # $FF padding: HeroGfx3
+
+# Champion walk tiles (bank 3 $4300 + $D133 * $180, copied to tiles $68-$7F by
+# 0:$3D56 through bank 3 $6FC7). Face holes to fill (shade 0 -> 1) on CGB:
+# enclosed transparent regions (not 4-connected to the 16x16 frame's edge)
+# that lie inside the box (rows, cols) of the champion's face / visor.
+HERO_GFX = (3, 0x4300)
+HERO_GFX_LEN = 0x180
+HERO_FACE_BOX = (((1, 6), (4, 11)),    # Mariah
+                 ((1, 6), (4, 11)),    # Iolo
+                 ((1, 5), (5, 11)),    # Dupre (visor)
+                 ((1, 6), (4, 10)))    # Shamino (not the gap to his bow)
 
 # Attract-loop parade ("YOUR FRIENDS" / "YOUR FOES", bank 7 $47D6; ending.md).
 # Five lists of four graphic bytes + $FF at bank 7 $7CA6: bit 7 = people bank
@@ -124,6 +136,8 @@ HOOKS: tuple[Hook, ...] = (
     # The preimages include the instruction before the call (kept): the list setup.
     Hook("parade_gfx_first", file_offset(7, 0x47F4), bytes.fromhex("11a67ccdee49"),
          "attract-loop parade, first page: ld de,$7CA6; call $49EE -> call ParadeLoad (records the list)"),
+    Hook("hero_gfx_src", file_offset(3, 0x6FC7), bytes.fromhex("210043"),
+         "champion walk tiles (bank 3 $6FC7): ld hl,$4300 -> jp HeroGfx3 (CGB: filled faces from bank 9)"),
     Hook("parade_gfx_page", file_offset(7, 0x48D3), bytes.fromhex("d1cdee49"),
          "attract-loop parade, next pages (7:$48C8): pop de; call $49EE -> call ParadeLoad"),
 )

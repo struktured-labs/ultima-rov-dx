@@ -45,9 +45,23 @@ champions, left to right:
   unused LUT_GAME entries `$00-$1F`) into those palettes and invalidates `CUR_THEME` so the next
   screen reloads its theme.
 
+## Face fill (DX)
+
+- The walk tiles leave the face/visor in shade 0 (transparent). On DMG's white floor that reads as
+  a white face; on DX's lavender floors (BG colour 0 `#d0c0e0`) and over rocks it is a hole.
+- `dx_patch.hero_faces` copies the four walk sets (bank 3 `$4300`, `$180` each) to bank 9
+  `HERO_DX` (`$6000`) with enclosed transparent pixels inside `HERO_FACE_BOX` flood-filled to
+  shade 1 (outer transparency is untouched). The loader at bank 3 `$6FC7` jumps to `HeroGfx3`
+  (bank 3 `$7F60`); DMG falls through to the original `$4300` path. On CGB it switches to bank 9
+  and, keyed on its return address, replays the caller: `$3D5E` (bank 0, six COPY64 to `$8680`,
+  resume `$3D6B`) or `$71B1` (bank 3, LCD off, `$180` bytes via `$01A0`, resume `$71BA`); any other
+  caller runs the original path.
+
 ## Not handled
 
 - 2-player partner: its sprite would need its own OBJ palette (all 8 are in use) and PyBoy has no
   link cable to test it; the partner is drawn with whatever palette its slot uses.
 - The start-menu portrait keeps its palette (all menu palettes are taken by the item icons).
 - The select-screen highlight frame keeps the default colours.
+- Attack-pose faces (bank 3 `$4000 + id * $C0`, tiles `$E0`, loaded by bank 0 `$1929-$1990`) are
+  not filled: bank 0 has no free bytes for the hook.

@@ -30,7 +30,8 @@ SLOT_SURFACE, SLOT_MAP, SLOT_ENTRANCE, SLOT_UI = 0, 1, 2, 3   # WRAM slots (dx.a
 
 # Windows that assembled sections may occupy (file offsets, inclusive-exclusive).
 FREE_WINDOWS = [(0x0003, 0x0038), (0x0043, 0x0048), (0x004B, 0x0050), (0x0051, 0x0058), (0x005B, 0x0060), (0x0061, 0x0100), GL.BANK2_FREE,
-                GL.BANK7_FREE, (0x20000, 0x40000)]
+                GL.BANK7_FREE, GL.BANK3_FREE,
+                (0x20000, 0x40000)]
 
 
 class PatchError(Exception):
@@ -706,6 +707,42 @@ def nat_surf(bg_cat: dict[str, Any]) -> bytes:
     return bytes(out)
 
 
+def hero_faces(original: bytes) -> bytes:
+    """The four champions' walk tiles (GL.HERO_GFX) with the face holes in
+    shade 1: transparent regions enclosed by the sprite inside GL.HERO_FACE_BOX."""
+    base = GL.file_offset(*GL.HERO_GFX)
+    out = bytearray(original[base:base + 4 * GL.HERO_GFX_LEN])
+    for hero, ((r0, r1), (c0, c1)) in enumerate(GL.HERO_FACE_BOX):
+        for frame in range(GL.HERO_GFX_LEN // 64):
+            t0 = hero * GL.HERO_GFX_LEN + frame * 64
+
+            def at(y: int, x: int) -> int:
+                a = t0 + (x // 8) * 32 + y * 2
+                b = 7 - x % 8
+                return ((out[a] >> b) & 1) | (((out[a + 1] >> b) & 1) << 1)
+            seen: set[tuple[int, int]] = set()
+            for y in range(16):
+                for x in range(16):
+                    if at(y, x) or (y, x) in seen:
+                        continue
+                    stack, region = [(y, x)], []
+                    seen.add((y, x))
+                    while stack:
+                        cy, cx = stack.pop()
+                        region.append((cy, cx))
+                        for ny, nx in ((cy + 1, cx), (cy - 1, cx), (cy, cx + 1), (cy, cx - 1)):
+                            if 0 <= ny < 16 and 0 <= nx < 16 and (ny, nx) not in seen and not at(ny, nx):
+                                seen.add((ny, nx))
+                                stack.append((ny, nx))
+                    if any(cy in (0, 15) or cx in (0, 15) for cy, cx in region):
+                        continue
+                    if not all(r0 <= cy <= r1 and c0 <= cx <= c1 for cy, cx in region):
+                        continue
+                    for cy, cx in region:
+                        out[t0 + (cx // 8) * 32 + cy * 2] |= 0x80 >> (cx % 8)
+    return bytes(out)
+
+
 def _asm_source() -> str:
     return resources.files("ultima_rov_dx").joinpath("asm/dx.asm").read_text(encoding="utf-8")
 
@@ -972,6 +1009,13 @@ def build(original: bytes, pal_data: dict[str, Any], bg_cat: dict[str, Any], obj
         if syms[k] + len(data) > nxt or nxt > 0x8000:
             raise PatchError(f"{k}: {len(data)} bytes overflow")
         put(GL.file_offset(9, syms[k]), data, k)
+    # champion faces (bank 3 hook HeroGfx3, mirrored at the same address in bank 9)
+    hero3 = next(sec for sec in sections if sec.name == "bank3_hero")
+    if (syms["HeroGfx3"] != 0x7F60 or syms["HeroGfx3End"] > 0x8000 or syms["HERO_DX"] + 4 * GL.HERO_GFX_LEN > syms["NAT_KEY_CLASS"]
+            or syms["XPrioEnd"] > syms["HERO_DX"] or syms["X_BANK"] in (1, 2, 3)):
+        raise PatchError("hero faces / XPrio layout")
+    put(GL.file_offset(9, syms["HeroGfx3"]), bytes(hero3.data), "HeroGfx3 (bank 9 mirror)")
+    put(GL.file_offset(9, syms["HERO_DX"]), hero_faces(original), "HERO_DX")
     w2(syms["SLOTPAL"], bytes([t.metapal[0]] * 16), "SLOTPAL")
     put(GL.file_offset(GL.DX_RUNTIME_BANK, syms["LUT_TITLE_ROM"]), t.lut_title, "LUT_TITLE_ROM")
     if syms["HERO_BG"] != syms["LUT_GAME"]:

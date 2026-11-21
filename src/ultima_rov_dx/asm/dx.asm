@@ -213,6 +213,26 @@ NAT_ORD         equ $D300   ; base classes in allocation order
 NAT_N           equ $D3F0   ; their count
 NAT_NPCS        equ $D200   ; 16: classes of the loaded named-NPC slots (allocated after the others)
 SYNC_MODE       equ 8       ; TierFar mode: SyncDirty8
+; WRAM bank 4 (unused by the game): DMG sprite priority (XPrio9 / XApply9)
+X_OAM           equ $D000   ; 160: the shadow OAM re-ordered for the second DMA (page aligned)
+X_PEND          equ $D0A0   ; 1 = X_OAM is this frame's OAM (Prep8 built it), second DMA due
+X_N             equ $D0A1   ; visible entries in X_L
+X_FLAGS         equ $D0A2   ; bit 0 = overlapping entries re-ordered, bit 1 = OBP1 flash hidden
+X_KY            equ $D0A3   ; Y of the entry being inserted
+X_MODE          equ $D0A4   ; LCD_MODE copy (0 = map)
+X_L             equ $D100   ; 40: shadow-OAM offsets of the visible entries
+X_BANDS         equ $D140   ; 22: entries touching each 8-line band (line + 16) >> 3
+X_BANK          equ 4
+X_TRIGGER       equ $40     ; NAT_DIRTY bit (palette 6: a harmless re-sync) that makes W2Pal call SyncDirtyX
+HERO_DX         equ $6000   ; bank 9: the four champions' walk tiles ($180 each), face holes filled (builder)
+HERO_GFX_SRC    equ $4300   ; bank 3: original walk tiles, $180 per champion ($D133)
+HERO_GFX_CONT   equ $6FCA   ; bank 3 $6FC7 after `ld hl,$4300`
+HERO_GFX_DONE   equ $3D6B   ; bank 0: `ld a,1; ld [$2100],a; ret` after the six 64-byte copies
+HERO_GFX_VRAM   equ $8680   ; tiles $68-$7F
+HERO_LOAD_RET   equ $3D5E   ; return address of 0:$3D5B call $6FC7 (then six COPY64 to $8680)
+HERO_DIRECT_RET equ $71B1   ; return address of 3:$71AE call $6FC7 (then a $180-byte copy to $8680)
+HERO_DIRECT_DONE equ $71BA  ; bank 3 after that copy
+COPY_BC         equ $01A0   ; copy BC bytes HL -> DE
 NAT_LY          equ 96      ; NatPrep9 reallocates only below this line (or in VBlank): Prep8 ends before VBlank
 PARADE_LISTS    equ $7CA6   ; bank 7: the parade's five 4-graphic lists ($FF-terminated, 5 bytes each)
 PARADE_LEN      equ 25
@@ -1101,9 +1121,19 @@ TierScan8:
         bit 2, c
         jp nz, FillAttrs8
         bit 3, c
-        jp nz, SyncDirty8
+        jp nz, SyncDirtyX
         call TierCore
         jp SigBank
+; SYNC_MODE: the re-ordered OAM (XPrio9) goes in first, right after the DMA.
+SyncDirtyX:
+        ld hl, XApply9
+        call Far9
+        jp SyncDirty8
+; Prep8: palette bits, then the DMG sprite order of the coloured shadow OAM.
+OamPassX:
+        call OamPass
+        ld hl, XPrio9
+        jp Far9
 TierCore:
         push bc
         ld hl, ENTRY_TIER
@@ -1252,7 +1282,7 @@ Prep8:
         call Far9
 .pal:
         ld hl, $C000
-        call OamPass
+        call OamPassX
         ld a, 1
         ld [PREP_DONE], a
 .x:
@@ -3758,3 +3788,348 @@ NatBase:
         pop bc
         ret
 Bank9End:
+
+; ======================================================== DMG sprite priority
+; The DMG draws overlapping sprites by X (the smaller X on top; equal X: the
+; lower OAM entry), the CGB by OAM entry only, and the CGB's DMG-order mode
+; (OPRI) is set by the boot ROM alone. The game keeps the champion in entries
+; 0-1, so on CGB he covered every monster and boulder that the DMG draws over
+; him. XPrio9 (Prep8, after the palette pass, SVBK = 2) re-orders a copy of
+; the coloured shadow OAM by X in WRAM bank 4 when two overlapping entries are
+; out of DMG order; XApply9 DMAs that copy over OAM right after the game's
+; own DMA (VBlank). On map screens the DMG hit flash (OBP1 = $00: the whole
+; sprite in shade 0, the floor colour) hides the entry in the copy, as the
+; flash shows the floor on the DMG; DX used to draw it in the fire palette.
+; The copy is skipped (CGB order) when an 8-line band holds more than 10
+; entries: the DMG picks a line's 10 sprites in OAM order, a re-ordered OAM
+; could pick others.
+section bank9_xprio, $25000, $5000
+XPrio9:
+        push bc
+        ld a, [LCD_MODE]
+        ld b, a
+        ld a, X_BANK
+        ldh [rSVBK], a
+        ld a, b
+        ld [X_MODE], a
+        xor a
+        ld [X_PEND], a
+        ld [X_FLAGS], a
+        ld hl, X_L
+        ld de, $C000
+        ld c, 0
+.g:
+        ld a, [de]                      ; Y: 1-159 = on a line
+        or a
+        jr z, .gn
+        cp 160
+        jr nc, .gn
+        ld [hl], e
+        inc l
+        inc c
+        ld a, [X_MODE]
+        or a
+        jr nz, .gn
+        inc e
+        inc e
+        inc e
+        ld a, [de]
+        dec e
+        dec e
+        dec e
+        bit 4, a                        ; map: OBP1 = the hit flash
+        jr z, .gn
+        ld a, [X_FLAGS]
+        or 2
+        ld [X_FLAGS], a
+.gn:
+        ld a, e
+        add 4
+        ld e, a
+        cp 160
+        jr nz, .g
+        ld a, c
+        ld [X_N], a
+        cp 11
+        jr c, .sort
+; more than 10 entries: count them per 8-line band (conservative per line)
+        ld hl, X_BANDS
+        ld b, 22
+        xor a
+.z:
+        ld [hl+], a
+        dec b
+        jr nz, .z
+        ld hl, X_L
+        ld d, $C0
+.bl:
+        ld e, [hl]
+        inc l
+        ld a, [de]                      ; Y = top line + 16
+        ld b, a
+        add 15
+        srl a
+        srl a
+        srl a
+        ld e, a                         ; last band
+        ld a, b
+        srl a
+        srl a
+        srl a                           ; first band
+.bb:
+        push hl
+        add low(X_BANDS)
+        ld l, a
+        ld h, high(X_BANDS)
+        inc [hl]
+        ld b, [hl]
+        sub low(X_BANDS)
+        pop hl
+        push af
+        ld a, b
+        cp 11
+        jr nc, .full
+        pop af
+        cp e
+        inc a
+        jr c, .bb
+        dec c
+        jr nz, .bl
+        jr .sort
+.full:
+        pop af
+        jr .decide
+; stable insertion sort of X_L by X; X_FLAGS bit 0 when an entry passes one it
+; overlaps (8x16 objects)
+.sort:
+        ld a, [X_N]
+        cp 2
+        jr c, .decide
+        dec a
+        ld c, a
+        ld hl, X_L + 1
+        ld d, $C0
+.i:
+        push bc
+        push hl
+        ld b, [hl]                      ; key entry
+        ld e, b
+        ld a, [de]
+        ld [X_KY], a
+        inc e
+        ld a, [de]
+        ld c, a                         ; key X
+.j:
+        ld a, l
+        cp low(X_L)
+        jr z, .put
+        dec l
+        ld e, [hl]
+        inc e
+        ld a, [de]                      ; X of entry j
+        cp c
+        jr z, .stop
+        jr c, .stop
+        sub c
+        cp 8
+        jr nc, .mv
+        dec e
+        ld a, [de]
+        push hl
+        ld hl, X_KY
+        sub [hl]
+        jr nc, .p
+        cpl
+        inc a
+.p:
+        pop hl
+        cp 16
+        jr nc, .mv
+        ld a, [X_FLAGS]
+        or 1
+        ld [X_FLAGS], a
+.mv:
+        ld a, [hl]
+        inc l
+        ld [hl], a
+        dec l
+        jr .j
+.stop:
+        inc l
+.put:
+        ld [hl], b
+        pop hl
+        pop bc
+        inc l
+        dec c
+        jr nz, .i
+.decide:
+        ld a, [X_FLAGS]
+        or a
+        jr z, .done
+        ld a, [X_N]
+        ld c, a
+        ld de, X_L
+        ld hl, X_OAM
+        or a
+        jr z, .rest
+.cv:
+        ld a, [de]
+        inc e
+        push de
+        ld e, a
+        ld d, $C0
+        call XCopy4
+        pop de
+        dec c
+        jr nz, .cv
+.rest:
+        ld de, $C000
+.r:
+        ld a, [de]
+        or a
+        jr z, .rc
+        cp 160
+        jr c, .rs
+.rc:
+        call XCopy4
+        jr .rn
+.rs:
+        inc e
+        inc e
+        inc e
+        inc e
+.rn:
+        ld a, e
+        cp 160
+        jr nz, .r
+        ld a, 1
+        ld [X_PEND], a
+        ldh a, [NAT_DIRTY]
+        or X_TRIGGER
+        ldh [NAT_DIRTY], a
+.done:
+        ld a, 2
+        ldh [rSVBK], a
+        pop bc
+        ret
+; [DE] (4 bytes) -> [HL+]; map: an OBP1 entry gets Y = 0.
+XCopy4:
+        ld a, [de]
+        ld [hl+], a
+        inc e
+        ld a, [de]
+        ld [hl+], a
+        inc e
+        ld a, [de]
+        ld [hl+], a
+        inc e
+        ld a, [de]
+        ld [hl+], a
+        inc e
+        bit 4, a
+        ret z
+        ld a, [X_MODE]
+        or a
+        ret nz
+        ld a, l
+        sub 4
+        ld l, a
+        ld [hl], 0
+        add 4
+        ld l, a
+        ret
+; SyncDirtyX (W2Pal right after the DMA, SVBK = 2): the copy replaces OAM
+; when Prep8 built it for this DMA and LY is still in VBlank. Keeps BC, DE.
+XApply9:
+        ld a, [PREP_DONE]
+        or a
+        ret z
+        ldh a, [rLY]
+        sub 144
+        cp 8
+        ret nc
+        ld a, X_BANK
+        ldh [rSVBK], a
+        ld a, [X_PEND]
+        or a
+        jr z, .x
+        xor a
+        ld [X_PEND], a
+        di
+        ld a, high(X_OAM)
+        call HRAM_DMA_CORE
+        ei
+.x:
+        ld a, 2
+        ldh [rSVBK], a
+        ret
+XPrioEnd:
+
+; ======================================================== champion faces
+; The walk tiles leave the face (and Dupre's visor) in shade 0, which is
+; transparent: on the DMG's white floor it reads as a white face, on a DX
+; floor it is a hole showing whatever is under the champion. CGB: the six
+; 64-byte copies of bank 0 $3D60 come from HERO_DX in bank 9 instead, the
+; same tiles with the enclosed face holes in shade 1 (the champion's light
+; colour); dx_patch.hero_faces builds them. The other caller, bank 3 $71AE
+; (LCD off), copies $180 bytes at once: done here from bank 9 as well. The code sits at the same
+; address in banks 3 and 9: the write to $2100 switches banks under it.
+section patch_hero_gfx, $EFC7, $6FC7     ; bank 3 $6FC7: ld hl,$4300
+        jp HeroGfx3
+section bank3_hero, $FF60, $7F60
+HeroGfx3:
+        ldh a, [HR_CGB]
+        or a
+        jr z, .dmg
+        ld a, 9
+        ld [MBC_BANK], a                ; from here on: bank 9's copy
+        ld a, [HERO_ID]
+        ld hl, HERO_DX
+        ld de, $0180
+.m:
+        or a
+        jr z, .c
+        add hl, de
+        dec a
+        jr .m
+.c:
+        pop de                          ; the caller's copy is done here
+        ld a, d
+        cp high(HERO_LOAD_RET)
+        jr nz, .n1
+        ld a, e
+        cp low(HERO_LOAD_RET)
+        jr z, .vbl
+.n1:
+        ld a, d
+        cp high(HERO_DIRECT_RET)
+        jr nz, .orig
+        ld a, e
+        cp low(HERO_DIRECT_RET)
+        jr z, .direct
+.orig:                                  ; unknown caller: the original tiles
+        push de
+        ld a, 3
+        ld [MBC_BANK], a                ; bank 3 again (same code)
+.dmg:
+        ld hl, HERO_GFX_SRC
+        jp HERO_GFX_CONT
+.vbl:                                   ; 0:$3D5B: six 64-byte copies in VBlank
+        ld d, h
+        ld e, l
+        ld hl, HERO_GFX_VRAM
+        ld b, 6
+.l:
+        call COPY64
+        dec b
+        jr nz, .l
+        jp HERO_GFX_DONE                ; sets bank 1
+.direct:                                ; 3:$71AE (LCD off): one $180-byte copy
+        ld de, HERO_GFX_VRAM
+        ld bc, $0180
+        call COPY_BC
+        ld a, 3
+        ld [MBC_BANK], a                ; bank 3 again (same code)
+        jp HERO_DIRECT_DONE
+HeroGfx3End:

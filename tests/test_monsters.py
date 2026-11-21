@@ -209,8 +209,15 @@ class RuntimeColoursTest(unittest.TestCase):
                         if not 0 < off < 0xA0:
                             continue
                         t = m[2, rec_tier + i]
+                        oam = [tuple(m[0xFE00 + e + b] for b in range(4)) for e in range(0, 0xA0, 4)]
                         for k in (0, 4):
-                            y, tile, attr = m[0xFE00 + off + k], m[0xFE02 + off + k], m[0xFE03 + off + k]
+                            # XPrio9 may re-order OAM (DMG sprite priority): find the shadow
+                            # entry's (Y, X, tile) in OAM rather than assuming the same slot
+                            sy, sx, stile = (m[0xC000 + off + k + b] for b in range(3))
+                            found = [e for e in oam if e[:3] == (sy, sx, stile)]
+                            if not found:
+                                continue
+                            y, tile, attr = found[0][0], found[0][2], found[0][3]
                             s = (tile - 0x80) >> 3
                             if y == 0 or tile < 0x80 or s >= n or attr & 0x10:
                                 continue

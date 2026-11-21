@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Fixed (hero "fighting" rocks, face holes and orange hit flash, 2026-11-21)
+
+- Overlapping sprites now follow the original DMG priority (by X) instead of
+  CGB OAM order: when the rolling rock passes the hero, it covers the same half
+  it does on the original. Bank 9 `XPrio9` re-orders a copy of the shadow OAM
+  (only when an overlap or map flash is present) and `XApply9` re-DMAs it in
+  VBlank; dense rows (>10 sprites per 8-line band) keep the game order.
+- The map hit flash (OBP1 = `$00`, i.e. floor-coloured on DMG) no longer shows
+  as an orange/red fire-palette sprite; flashing sprites are hidden instead.
+- Champion walk sprites no longer have see-through faces on the lavender
+  floors: enclosed transparent face pixels are filled with shade 1 in a bank 9
+  copy of the walk graphics, loaded on CGB only (all four champions).
+
 ### Fixed (blank start-menu runes after a 2ca3353 save state, 2026-11-18)
 
 - Start-menu rune icons no longer come up blank after loading a 2ca3353-era

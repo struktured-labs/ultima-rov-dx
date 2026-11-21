@@ -28,7 +28,8 @@ tables and patching in `src/ultima_rov_dx/dx_patch.py`; build with `uv run pytho
    are recomputed from the tile map while the LCD is still off.
 6. **After each OAM DMA** (`DmaHook`): if BGP/OBP0/OBP1 changed, rebuild CRAM by mapping each DMG
    shade to the base colors (so fades to white/black work); then patch OAM attribute bits 0-2 in `$FE00`:
-   player tiles (<`$80`) -> palette 0, monster/people tiles -> `OBJPAL[id]`, DMG-OBP1 sprites -> palette 7.
+   player tiles (<`$80`) -> palette 0, monster/people tiles -> `OBJPAL[id]`, DMG-OBP1 sprites -> palette 7 (on the map
+   `XPrio9` hides them instead, matching the floor-coloured DMG flash; see sprites.md).
 
 ## Area themes (run 3)
 * Theme = BG base colours (64 bytes, WRAM2 `BG_THEMES $DF00`, 4 slots) + metatile->palette map

@@ -685,6 +685,32 @@ class RealRomBuildTest(unittest.TestCase):
         cls.original = ROM.read_bytes()
         cls.out = build_dx.build(cls.original, build_dx.load_inputs())
 
+    def test_hero_faces(self):
+        # bank 9 HERO_DX: the walk tiles with enclosed face holes set to shade 1, nothing else;
+        # the original bank 3 tiles (DMG path) are untouched
+        from ultima_rov_dx import dx_patch, game_layout as GL
+        from ultima_rov_dx.sm83asm import assemble
+        _, syms = assemble([("dx.asm", dx_patch._asm_source())])
+        n = 4 * GL.HERO_GFX_LEN
+        src = GL.file_offset(*GL.HERO_GFX)
+        self.assertEqual(self.out[src:src + n], self.original[src:src + n])
+        dst = GL.file_offset(9, syms["HERO_DX"])
+        new, old = self.out[dst:dst + n], self.original[src:src + n]
+        for hero in range(4):
+            filled = 0
+            for i in range(hero * GL.HERO_GFX_LEN, (hero + 1) * GL.HERO_GFX_LEN, 2):
+                self.assertEqual(new[i + 1], old[i + 1])                 # hi plane unchanged
+                added = new[i] & ~old[i]
+                self.assertEqual(new[i] & old[i], old[i])                # lo plane only gains bits
+                self.assertEqual(added & (old[i] | old[i + 1]), 0)       # only on transparent pixels
+                filled += bin(added).count("1")
+            self.assertGreater(filled, 0, hero)
+        # the bank 3 loader goes through HeroGfx3, mirrored in bank 9
+        h = GL.file_offset(3, 0x6FC7)
+        self.assertEqual(self.out[h:h + 3], bytes([0xC3, syms["HeroGfx3"] & 0xFF, syms["HeroGfx3"] >> 8]))
+        a, b = GL.file_offset(3, syms["HeroGfx3"]), GL.file_offset(9, syms["HeroGfx3"])
+        self.assertEqual(self.out[a:a + 0x40], self.out[b:b + 0x40])
+
     def test_water_wave_remaps(self):
         # open-water tiles: shade 2 (wave mid-tone) becomes 3; fountain 0x0F is left alone
         from ultima_rov_dx import dx_patch, game_layout as GL
@@ -735,6 +761,7 @@ class RealRomBuildTest(unittest.TestCase):
             allowed |= set(range(h.offset, h.offset + len(h.preimage)))
         allowed |= set(range(*GL.BANK2_FREE))           # AllocHook + TIER_TAB (was $FF fill)
         allowed |= set(range(*GL.BANK7_FREE))           # ParadeLoad (was $FF fill)
+        allowed |= set(range(*GL.BANK3_FREE))           # HeroGfx3 (was $FF fill)
         for h, _, _ in GL.PORTRAIT_REMAPS:              # portrait shade remaps (Finn, Zoltan)
             allowed |= set(range(h.offset, h.offset + len(h.preimage)))
         for h, _, _ in GL.WATER_WAVE_REMAPS:            # water wave mid-tone 2->3 (parked ship)
