@@ -960,9 +960,9 @@ def build(original: bytes, pal_data: dict[str, Any], bg_cat: dict[str, Any], obj
         if bytes(original[h.offset:h.offset + len(h.preimage)]) != h.preimage:
             raise PatchError(f"{h.name} at {h.offset:#x}: unexpected original bytes")
         put(h.offset, remap_tiles(h.preimage, table, keep), h.name)
-    # surface water tiles: wave mid-tone 2->3 so the shared boat palette can use
-    # shade 2 for the parked ship's hull (GL.WATER_WAVE_REMAPS)
-    for h, table, keep in GL.WATER_WAVE_REMAPS:
+    # parked ship: its shade-2 edges join the dark outline (shade 3) so the shared surface
+    # water palette keeps shade 2 for the waves (GL.SHIP_OUTLINE_REMAPS)
+    for h, table, keep in GL.SHIP_OUTLINE_REMAPS:
         if bytes(original[h.offset:h.offset + len(h.preimage)]) != h.preimage:
             raise PatchError(f"{h.name} at {h.offset:#x}: unexpected original bytes")
         put(h.offset, remap_tiles(h.preimage, table, keep), h.name)

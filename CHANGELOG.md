@@ -38,6 +38,19 @@
   shafts keep straw/wood. Champion arrowheads, bolts and the whip share the
   darker shade, and the wand fireball's edge is a darker red-brown.
 
+### Changed (parked ship dark outline, 2026-12-13)
+
+- The parked ship (metatile 0x49) now has a strong near-black outline and hull
+  (#1C1008, the sailing ship's dark) instead of the wave blue. The ship's
+  shade-2 edges join shade 3, and the surface water palette is light water,
+  cream sail, wave blue, near-black. The 2026-11-18 wave remap (open-water
+  0x0B/0x45-0x48 and the bank-3 scroll frames, 2->3) is reverted, so the sea
+  tiles are original again: waves are shade 2 (blue) and the few original
+  shade-3 water specks are near-black, as they are on DMG. The parked ship
+  loses its brown deck line (one palette cannot hold water, cream, brown, blue
+  and black, and no surface BG palette is spare). Town/dungeon 0x0B waves go
+  back to their palettes' shade 2. On DMG the ship's edges are now black.
+
 ### Fixed (hero "fighting" rocks, face holes and orange hit flash, 2026-11-21)
 
 - Overlapping sprites now follow the original DMG priority (by X) instead of

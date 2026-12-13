@@ -267,15 +267,15 @@ bg_themes:
     # cottages (0x4C) blend with the lawn (wood A/B icons therefore get a green
     # colour 0 on the panel, like the existing grass/water icon exceptions).
     # water is a shared boat palette: colour 0 stays light water so the parked
-    # ship (0x49) sits in the sea; shades 1-2 are cream sail and brown hull;
-    # shade 3 is the former wave mid-blue. Open-water tiles 0x0B / 0x45-48 have
-    # their wave mid-tone remapped 2->3 (game_layout.WATER_WAVE_REMAPS) so the
-    # sea does not pick up the hull brown. Ship outline shares that mid-blue.
+    # ship (0x49) sits in the sea; shade 1 is the cream sail (and the sea's
+    # sparkles), shade 2 the original wave mid-blue, shade 3 the ship's strong
+    # dark hull and outline (the sailing ship's near-black). The ship's own
+    # shade-2 edge pixels are remapped 2->3 (game_layout.SHIP_OUTLINE_REMAPS).
     stone:  { colors: ["#FFF0C0", "#A8A8B8", "#585870", "#181820"] }
     wood:   { colors: ["#D8F0A0", "#C89050", "#785028", "#281808"] }
     earth:  { colors: ["#FFF0C0", "#C89868", "#885838", "#302010"] }
     fire:   { colors: ["#FFF0C0", "#F8A020", "#C03010", "#401008"] }
-    water:  { colors: ["#C8ECFF", "#FFFCEC", "#7C5428", "#2050A8"] }
+    water:  { colors: ["#C8ECFF", "#FFFCEC", "#2050A8", "#1C1008"] }
 
   simon:  # Lord Simon's castle (surface atlas): warm sandstone, emerald lawns
     stone:  { colors: ["#FFF0C0", "#C8B898", "#786850", "#201810"] }  # floor + stone (colour 0 = panel parchment)
@@ -284,7 +284,7 @@ bg_themes:
     fire:   { colors: ["#FFF0C0", "#F8A020", "#C03010", "#401008"] }
     gold:   { colors: ["#FFF0C0", "#E8C040", "#A06818", "#382008"] }  # ankhs, banners
     grass:  { colors: ["#D0F0A0", "#70C060", "#2C7038", "#0C2010"] }  # lawns, hedges (emerald)
-    water:  { colors: ["#C8ECFF", "#FFFCEC", "#7C5428", "#2050A8"] }  # shared boat palette (see overworld)
+    water:  { colors: ["#C8ECFF", "#FFFCEC", "#2050A8", "#1C1008"] }  # shared boat palette (see overworld)
 
   lycaeum_grounds:  # the Lycaeum on its island (surface atlas): blue-grey marble, lapis walls
     stone:  { colors: ["#E8ECF4", "#A8B4D0", "#505C88", "#141828"] }  # floor + stone
@@ -294,7 +294,7 @@ bg_themes:
     wood:   { colors: ["#D8F0A0", "#C89050", "#785028", "#281808"] }  # colour 0 = grass, cottages on the lawn
     fire:   { colors: ["#E8ECF4", "#F8A020", "#C03010", "#401008"] }
     gold:   { colors: ["#E8ECF4", "#E8C040", "#A06818", "#382008"] }
-    water:  { colors: ["#C8ECFF", "#FFFCEC", "#7C5428", "#2050A8"] }  # shared boat palette (see overworld)
+    water:  { colors: ["#C8ECFF", "#FFFCEC", "#2050A8", "#1C1008"] }  # shared boat palette (see overworld)
 
   lycaeum:  # Lycaeum halls: parchment marble, lapis and scholar's blue
     ui:     { colors: ["#D8D0B8", "#A09C94", "#C82818", "#201810"] }  # side panel
@@ -322,7 +322,7 @@ bg_themes:
     earth:  { colors: ["#FFF0C0", "#C89868", "#885838", "#302010"] }
     fire:   { colors: ["#FFF0C0", "#F8A020", "#C03010", "#401008"] }
     gold:   { colors: ["#FFF0C0", "#F8B838", "#D05818", "#401808"] }  # awnings, shop signs
-    water:  { colors: ["#C8ECFF", "#FFFCEC", "#7C5428", "#2050A8"] }  # shared boat palette (see overworld)
+    water:  { colors: ["#C8ECFF", "#FFFCEC", "#2050A8", "#1C1008"] }  # shared boat palette (see overworld)
 
   catslair:  # the Cat's Lair: a cosy tavern shop, plum stone and amber
     ui:     { colors: ["#D8C8B8", "#A49890", "#C82818", "#201418"] }  # side panel

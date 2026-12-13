@@ -106,7 +106,7 @@ class TablesTest(unittest.TestCase):
         bg_names = list(pal["bg_palettes"])
         self.assertEqual(t.metapal[0x49], bg_names.index("water"))
         self.assertEqual(t.metapal[0x4C], bg_names.index("wood"))
-        boat = ["#C8ECFF", "#FFFCEC", "#7C5428", "#2050A8"]
+        boat = ["#C8ECFF", "#FFFCEC", "#2050A8", "#1C1008"]
         bg = self.inputs["bg_categories"]
         for name, spec in bg["area_themes"].items():
             if not spec.get("surface"):
@@ -115,6 +115,10 @@ class TablesTest(unittest.TestCase):
             grass = theme.get("grass", pal["bg_palettes"]["grass"])["colors"]
             self.assertEqual(theme["wood"]["colors"][0], grass[0], name)
             self.assertEqual(theme["water"]["colors"], boat, name)
+        # shade 3 = the ship's strong dark outline: near-black, well below the wave blue
+        lum = lambda h: (0.2126 * int(h[1:3], 16) + 0.7152 * int(h[3:5], 16) + 0.0722 * int(h[5:7], 16)) / 255
+        self.assertLess(lum(boat[3]), 0.1)
+        self.assertLess(lum(boat[3]), lum(boat[2]) - 0.15)
 
 
     def test_weapon_palette_arrowheads_dark(self):
@@ -762,22 +766,27 @@ class RealRomBuildTest(unittest.TestCase):
         # DMG path: HR_CGB = 0 jumps straight to COPY64 with the caller's registers
         self.assertEqual(self.out[b3:b3 + 6], bytes([0xF0, syms["HR_CGB"] & 0xFF, 0xB7, 0xCA, 0xA9, 0x01]))
 
-    def test_water_wave_remaps(self):
-        # open-water tiles: shade 2 (wave mid-tone) becomes 3; fountain 0x0F is left alone
+    def test_parked_ship_outline(self):
+        # the parked ship 0x49: shade-2 edges join the shade-3 outline; open-water tiles,
+        # their bank-3 scroll frames and the fountain keep their original graphics, so the
+        # surface water palette's shade 2 is the wave blue and shade 3 the ship's dark outline
         from ultima_rov_dx import dx_patch, game_layout as GL
         px = lambda b, ti, r, c: (b[16 * ti + 2 * r] >> (7 - c) & 1) | (b[16 * ti + 2 * r + 1] >> (7 - c) & 1) << 1
-        for h, table, keep in GL.WATER_WAVE_REMAPS:
-            self.assertEqual(self.original[h.offset:h.offset + len(h.preimage)], h.preimage, h.name)
-            new = self.out[h.offset:h.offset + len(h.preimage)]
-            expect = dx_patch.remap_tiles(h.preimage, table, keep)
-            self.assertEqual(new, expect, h.name)
-            for ti in range(len(h.preimage) // 16):
-                for r in range(8):
-                    for c in range(8):
-                        o = px(h.preimage, ti, r, c)
-                        self.assertEqual(px(new, ti, r, c), table.get(o, o), (h.name, ti, r, c))
-        fountain = GL.file_offset(1, GL.METATILE_GFX_BASE + 0x0F * 64)
-        self.assertEqual(self.out[fountain:fountain + 64], self.original[fountain:fountain + 64])
+        (h, table, keep), = GL.SHIP_OUTLINE_REMAPS
+        self.assertEqual(h.offset, GL.file_offset(1, GL.METATILE_GFX_BASE + 0x49 * 64))
+        self.assertEqual(self.original[h.offset:h.offset + 64], h.preimage)
+        new = self.out[h.offset:h.offset + 64]
+        self.assertEqual(new, dx_patch.remap_tiles(h.preimage, table, keep))
+        old_px = [px(h.preimage, ti, r, c) for ti in range(4) for r in range(8) for c in range(8)]
+        new_px = [px(new, ti, r, c) for ti in range(4) for r in range(8) for c in range(8)]
+        self.assertNotIn(2, new_px)
+        self.assertEqual(new_px.count(3), old_px.count(2) + old_px.count(3))
+        self.assertEqual([p for p in new_px if p in (0, 1)], [p for p in old_px if p in (0, 1)])
+        for g in (0x0B, 0x0F, 0x45, 0x46, 0x47, 0x48):           # sea, fountain: original
+            o = GL.file_offset(1, GL.METATILE_GFX_BASE + g * 64)
+            self.assertEqual(self.out[o:o + 64], self.original[o:o + 64], hex(g))
+        o = GL.file_offset(3, 0x5B00)                             # 0x0B scroll frames
+        self.assertEqual(self.out[o:o + 256], self.original[o:o + 256])
 
     def test_header(self):
         hdr = rom_utils.parse_header(self.out)
@@ -815,7 +824,7 @@ class RealRomBuildTest(unittest.TestCase):
         allowed |= set(range(*GL.BANK3_FREE))           # HeroGfx3 (was $FF fill)
         for h, _, _ in GL.PORTRAIT_REMAPS:              # portrait shade remaps (Finn, Zoltan)
             allowed |= set(range(h.offset, h.offset + len(h.preimage)))
-        for h, _, _ in GL.WATER_WAVE_REMAPS:            # water wave mid-tone 2->3 (parked ship)
+        for h, _, _ in GL.SHIP_OUTLINE_REMAPS:          # parked ship edges 2->3 (dark outline)
             allowed |= set(range(h.offset, h.offset + len(h.preimage)))
         for bank, addr in GL.GAME_LCD_ON_SITES + GL.TITLE_LCD_ON_SITES:
             off = GL.file_offset(bank, addr)
