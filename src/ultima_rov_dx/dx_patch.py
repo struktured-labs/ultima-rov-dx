@@ -707,14 +707,16 @@ def nat_surf(bg_cat: dict[str, Any]) -> bytes:
     return bytes(out)
 
 
-def hero_faces(original: bytes) -> bytes:
-    """The four champions' walk tiles (GL.HERO_GFX) with the face holes in
-    shade 1: transparent regions enclosed by the sprite inside GL.HERO_FACE_BOX."""
-    base = GL.file_offset(*GL.HERO_GFX)
-    out = bytearray(original[base:base + 4 * GL.HERO_GFX_LEN])
-    for hero, ((r0, r1), (c0, c1)) in enumerate(GL.HERO_FACE_BOX):
-        for frame in range(GL.HERO_GFX_LEN // 64):
-            t0 = hero * GL.HERO_GFX_LEN + frame * 64
+def hero_faces(original: bytes, gfx: tuple[int, int] = GL.HERO_GFX, length: int = GL.HERO_GFX_LEN,
+               boxes: tuple = GL.HERO_FACE_BOX) -> bytes:
+    """The four champions' 16x16 frames (default: the walk tiles GL.HERO_GFX, length
+    bytes per champion) with the face holes in shade 1: transparent regions enclosed
+    by the sprite inside the champion's box (rows, cols)."""
+    base = GL.file_offset(*gfx)
+    out = bytearray(original[base:base + 4 * length])
+    for hero, ((r0, r1), (c0, c1)) in enumerate(boxes):
+        for frame in range(length // 64):
+            t0 = hero * length + frame * 64
 
             def at(y: int, x: int) -> int:
                 a = t0 + (x // 8) * 32 + y * 2
@@ -1016,6 +1018,11 @@ def build(original: bytes, pal_data: dict[str, Any], bg_cat: dict[str, Any], obj
         raise PatchError("hero faces / XPrio layout")
     put(GL.file_offset(9, syms["HeroGfx3"]), bytes(hero3.data), "HeroGfx3 (bank 9 mirror)")
     put(GL.file_offset(9, syms["HERO_DX"]), hero_faces(original), "HERO_DX")
+    if (syms["HERO_ATK_SRC"] != GL.HERO_ATK_GFX[1] or syms["HERO_ATK_DX"] < syms["HERO_DX"] + 4 * GL.HERO_GFX_LEN
+            or syms["HERO_ATK_DX"] + 4 * GL.HERO_ATK_LEN > syms["NAT_KEY_CLASS"] or syms["HERO_ATK_DX"] & 0xFF):
+        raise PatchError("HERO_ATK_DX layout")
+    put(GL.file_offset(9, syms["HERO_ATK_DX"]),
+        hero_faces(original, GL.HERO_ATK_GFX, GL.HERO_ATK_LEN, GL.HERO_ATK_FACE_BOX), "HERO_ATK_DX")
     w2(syms["SLOTPAL"], bytes([t.metapal[0]] * 16), "SLOTPAL")
     put(GL.file_offset(GL.DX_RUNTIME_BANK, syms["LUT_TITLE_ROM"]), t.lut_title, "LUT_TITLE_ROM")
     if syms["HERO_BG"] != syms["LUT_GAME"]:

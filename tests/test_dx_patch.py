@@ -711,6 +711,44 @@ class RealRomBuildTest(unittest.TestCase):
         a, b = GL.file_offset(3, syms["HeroGfx3"]), GL.file_offset(9, syms["HeroGfx3"])
         self.assertEqual(self.out[a:a + 0x40], self.out[b:b + 0x40])
 
+    def test_hero_attack_faces(self):
+        # bank 9 HERO_ATK_DX: the attack-pose frames (bank 3 $4000, $C0 per champion) with
+        # enclosed face holes in shade 1, nothing else; DMG keeps the original bank 3 tiles
+        from ultima_rov_dx import dx_patch, game_layout as GL
+        from ultima_rov_dx.sm83asm import assemble
+        _, syms = assemble([("dx.asm", dx_patch._asm_source())])
+        n = 4 * GL.HERO_ATK_LEN
+        src = GL.file_offset(*GL.HERO_ATK_GFX)
+        self.assertEqual(self.out[src:src + n], self.original[src:src + n])
+        dst = GL.file_offset(9, syms["HERO_ATK_DX"])
+        self.assertEqual(syms["HERO_ATK_DX"] - syms["HERO_ATK_SRC"], (syms["HERO_ATK_DX"] >> 8 << 8) - 0x4000)
+        new, old = self.out[dst:dst + n], self.original[src:src + n]
+        self.assertEqual(new, dx_patch.hero_faces(self.original, GL.HERO_ATK_GFX, GL.HERO_ATK_LEN, GL.HERO_ATK_FACE_BOX))
+        per_frame = []
+        for frame in range(12):
+            filled = 0
+            for i in range(frame * 64, frame * 64 + 64, 2):
+                self.assertEqual(new[i + 1], old[i + 1])                 # hi plane unchanged
+                self.assertEqual(new[i] & old[i], old[i])                # lo plane only gains bits
+                added = new[i] & ~old[i]
+                self.assertEqual(added & (old[i] | old[i + 1]), 0)       # only on transparent pixels
+                filled += bin(added).count("1")
+            per_frame.append(filled)
+        # faces of the side and down frames of every champion with an enclosed face
+        # (Shamino's side face is open); back views only fill gaps in hair or helmet
+        self.assertEqual([per_frame[3 * h + 1] > 0 for h in range(4)], [True] * 4)
+        self.assertEqual([per_frame[3 * h] > 0 for h in range(4)], [True, True, True, False])
+        self.assertLessEqual(max(per_frame), 16)
+        # bank 0 $1989 calls AtkGfx3 (in bank 3, mirrored in bank 9) instead of COPY64
+        a = syms["AtkGfx3"]
+        self.assertEqual(self.out[0x1989:0x198C], bytes([0xCD, a & 0xFF, a >> 8]))
+        self.assertEqual(self.original[0x1984:0x1989], bytes.fromhex("3e03ea0021"))  # bank 3 mapped
+        self.assertTrue(0x7F60 < a < syms["HeroGfx3End"] <= 0x8000)
+        b3, b9 = GL.file_offset(3, a), GL.file_offset(9, a)
+        self.assertEqual(self.out[b3:b3 + 0x18], self.out[b9:b9 + 0x18])
+        # DMG path: HR_CGB = 0 jumps straight to COPY64 with the caller's registers
+        self.assertEqual(self.out[b3:b3 + 6], bytes([0xF0, syms["HR_CGB"] & 0xFF, 0xB7, 0xCA, 0xA9, 0x01]))
+
     def test_water_wave_remaps(self):
         # open-water tiles: shade 2 (wave mid-tone) becomes 3; fountain 0x0F is left alone
         from ultima_rov_dx import dx_patch, game_layout as GL

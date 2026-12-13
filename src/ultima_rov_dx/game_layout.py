@@ -97,6 +97,18 @@ HERO_FACE_BOX = (((1, 6), (4, 11)),    # Mariah
                  ((1, 5), (5, 11)),    # Dupre (visor)
                  ((1, 6), (4, 10)))    # Shamino (not the gap to his bow)
 
+# Champion attack poses (bank 3 $4000 + $D133 * $C0 + $40 * facing: side, down,
+# up; copied to tiles $E0-$E3 by 0:$1926 through the COPY64 call at 0:$1989).
+# Same face-hole rule as the walk tiles, boxes fitted to the attack frames (the
+# down frames sit one row lower; Dupre's box stops above the gaps under his
+# sword arm, Shamino's starts right of the gap in his hood).
+HERO_ATK_GFX = (3, 0x4000)
+HERO_ATK_LEN = 0xC0
+HERO_ATK_FACE_BOX = (((1, 7), (6, 11)),    # Mariah
+                     ((1, 7), (4, 11)),    # Iolo
+                     ((1, 5), (5, 11)),    # Dupre (visor)
+                     ((1, 6), (5, 10)))    # Shamino
+
 # Attract-loop parade ("YOUR FRIENDS" / "YOUR FOES", bank 7 $47D6; ending.md).
 # Five lists of four graphic bytes + $FF at bank 7 $7CA6: bit 7 = people bank
 # (bank 1 $5A92), else monsters (bank 6 $6AD9); source = (byte & $7F) * $40,
@@ -138,6 +150,8 @@ HOOKS: tuple[Hook, ...] = (
          "attract-loop parade, first page: ld de,$7CA6; call $49EE -> call ParadeLoad (records the list)"),
     Hook("hero_gfx_src", file_offset(3, 0x6FC7), bytes.fromhex("210043"),
          "champion walk tiles (bank 3 $6FC7): ld hl,$4300 -> jp HeroGfx3 (CGB: filled faces from bank 9)"),
+    Hook("hero_atk_gfx", 0x1989, bytes.fromhex("cda901"),
+         "champion attack pose (0:$1989): call COPY64 -> call AtkGfx3 (CGB: filled faces from bank 9)"),
     Hook("parade_gfx_page", file_offset(7, 0x48D3), bytes.fromhex("d1cdee49"),
          "attract-loop parade, next pages (7:$48C8): pop de; call $49EE -> call ParadeLoad"),
 )
