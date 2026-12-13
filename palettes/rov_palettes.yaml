@@ -204,10 +204,10 @@ bg_themes:
     earth:  { colors: ["#B4C0CC", "#8898A8", "#4C5868", "#141C24"] }  # brick, rubble
     grass:  { colors: ["#B4C0CC", "#80B0A0", "#3C6C60", "#102018"] }  # plants
     water:  { colors: ["#B4C0CC", "#4898E0", "#1C4C98", "#081838"] }  # fountains, pools
-    fire:   { colors: ["#B4C0CC", "#F0A048", "#B04018", "#401008"] }  # traps
+    fire:   { colors: ["#B4C0CC", "#B85C28", "#B04018", "#401008"] }  # traps, spotted lava blocks (g $24: DMG shade 1 = mid grey, so burnt orange at ~0.6 x the floor brightness, was #F0A048)
     gold:   { colors: ["#B4C0CC", "#D0C060", "#887020", "#2C2408"] }  # arrow floors, switches
 
-  dishonor:  # The Cavern of Dishonor: shame, rust and dried blood
+  dishonor: &dishonor_colors  # The Cavern of Dishonor: shame, rust and dried blood
     ui:     { colors: ["#CCB0A4", "#94807C", "#B01818", "#241010"] }  # side panel
     stone:  { colors: ["#CCB0A4", "#A88880", "#684844", "#201010"] }  # floor + cobbled rock
     wood:   { colors: ["#CCB0A4", "#B88050", "#6C4024", "#241008"] }  # doors, chests, furniture, ladders
@@ -216,6 +216,8 @@ bg_themes:
     water:  { colors: ["#CCB0A4", "#7090C0", "#384C80", "#101830"] }  # fountains, pools
     fire:   { colors: ["#CCB0A4", "#F07830", "#B02010", "#380404"] }  # traps
     gold:   { colors: ["#CCB0A4", "#E0B048", "#986018", "#302008"] }  # arrow floors, switches
+
+  dishonor_maze: *dishonor_colors  # area 26*: identical colours (area_themes.dishonor_maze only moves graphic $0D to earth)
 
   selfishness:  # The Cavern of Selfishness: greed, sand and hoarded gold
     ui:     { colors: ["#D8CC98", "#9C9478", "#C82818", "#201808"] }  # side panel
@@ -339,7 +341,7 @@ bg_themes:
     stone:  { colors: ["#BCA488", "#9C8460", "#5C4828", "#1C1408"] }  # floor + cave rock
     wood:   { colors: ["#BCA488", "#C89048", "#7C5020", "#241408"] }  # doors, chests, furniture, ladders
     earth:  { colors: ["#BCA488", "#A88C58", "#685028", "#201808"] }  # rubble, webs
-    grass:  { colors: ["#BCA488", "#98B050", "#4C6C24", "#141C08"] }  # plants
+    grass:  { colors: ["#BCA488", "#587430", "#304810", "#141C08"] }  # plants, dark hatched rock (g $1C): shade 1 at ~0.6 x the floor brightness, was #98B050 (as bright as the floor)
     water:  { colors: ["#BCA488", "#5CA8C8", "#246880", "#08202C"] }  # fountains, pools
     fire:   { colors: ["#BCA488", "#F89828", "#C83010", "#400808"] }  # braziers, traps, floor items
     gold:   { colors: ["#BCA488", "#E0C048", "#9C7018", "#342408"] }  # carpets, signs, shrines

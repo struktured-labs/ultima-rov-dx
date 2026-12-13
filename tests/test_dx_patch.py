@@ -238,6 +238,70 @@ class TablesTest(unittest.TestCase):
         self.assertEqual(t.bg_themes[64 * dx_patch.SLOT_MAP:64 * dx_patch.SLOT_MAP + 64],
                          t.theme_bg_rom[64 * names.index("cavern"):64 * names.index("cavern") + 64])
 
+    @staticmethod
+    def _lum(h):
+        return (0.299 * int(h[1:3], 16) + 0.587 * int(h[3:5], 16) + 0.114 * int(h[5:7], 16)) / 255
+
+    def test_dishonor_maze_floor_and_walls_share_a_palette(self):
+        # QA round 1, issue 1: area 26* (flag 1) draws its brick walls (g $08) and brick floor (g $0D) alike
+        # in the original, a maze you have to find by walking. Red walls on a pink floor drew the map.
+        t = self._tables()
+        names = list(t.theme_names)
+        maze, dis = names.index("dishonor_maze"), names.index("dishonor")
+        self.assertEqual(t.area_theme[256 + 0x26], maze)
+        self.assertEqual(t.area_theme[256 + 0x25], dis)             # its neighbours keep the plain theme
+        self.assertEqual(t.area_theme[256 + 0x27], dis)
+        mp = lambda k: t.metapal[128 * t.mp_idx[k]:128 * t.mp_idx[k] + 128]
+        self.assertEqual(mp(maze)[0x08], mp(maze)[0x0D])
+        self.assertEqual(mp(dis)[0x0D], list(self.inputs["palettes"]["bg_palettes"]).index("stone"))   # elsewhere $0D stays a stone floor
+        self.assertNotEqual(mp(dis)[0x08], mp(dis)[0x0D])
+        diff = [g for g in range(128) if mp(maze)[g] != mp(dis)[g]]
+        self.assertEqual(diff, [0x0D])                              # nothing else changes in the maze room
+        # same colours as the rest of Dishonor
+        self.assertEqual(t.theme_bg_rom[64 * maze:64 * maze + 64], t.theme_bg_rom[64 * dis:64 * dis + 64])
+        # adding a theme in the middle of the list shifted the Abyss to the base colours: keep it last
+        self.assertEqual(names[-1], "dishonor_maze")
+
+    def test_abyss_lava_and_mounds_value_matched(self):
+        # QA round 1, issues 2 (mounds) and 3 (lava): the spotted blocks ($24) and spiky mounds ($3C) are
+        # mid-grey / dark in the original; bright orange fire inverted that. In the Abyss they use the
+        # ember rust-brown earth palette (shade 1 ~0.6 x the floor, dark shade 3); other dungeons are unchanged.
+        t = self._tables()
+        pal = list(self.inputs["palettes"]["bg_palettes"])
+        earth, fire = pal.index("earth"), pal.index("fire")
+        names = list(t.theme_names)
+        mp = lambda n: t.metapal[128 * t.mp_idx[names.index(n)]:128 * t.mp_idx[names.index(n)] + 128]
+        for g in (0x24, 0x3C):
+            self.assertEqual(mp("abyss")[g], earth, hex(g))
+            for n in ("cavern", "injustice", "selfishness", "pride"):
+                self.assertEqual(mp(n)[g], fire, (n, hex(g)))
+        th = self.inputs["palettes"]["bg_themes"]["abyss"]
+        c = th["earth"]["colors"]
+        self.assertTrue(0.45 <= self._lum(c[1]) / self._lum(c[0]) <= 0.75, c)
+        self.assertLess(self._lum(c[3]), 0.12)
+        self.assertGreater(self._lum(c[1]) - self._lum(c[2]), 0.15)
+
+    def test_injustice_lava_blocks_value_matched(self):
+        # QA round 1, issue 3: the spotted blocks are DMG shade 1 (mid grey, 0.6) with black spots: the burnt
+        # orange keeps that brightness against the cell floor instead of a bright #F0A048 (0.93 x the floor)
+        c = self.inputs["palettes"]["bg_themes"]["injustice"]["fire"]["colors"]
+        ratio = self._lum(c[1]) / self._lum(c[0])
+        self.assertTrue(0.5 <= ratio <= 0.75, ratio)
+        self.assertGreater(self._lum(c[1]), self._lum(c[2]) + 0.05)          # shade order kept
+        self.assertLess(self._lum(c[3]), 0.12)                               # dark spots
+        r, g, b = (int(c[1][k:k + 2], 16) for k in (1, 3, 5))
+        self.assertTrue(r > g > b, c[1])                                      # still a warm lava tint
+
+    def test_sidecave_hatch_keeps_contrast_with_the_floor(self):
+        # QA round 1, issue 4: area 0_29's dark hatched rock (g $1C, grass palette) had shade 1 as bright as the
+        # tan floor (0.96 x), so the hatch lost its value contrast. Keep ~0.6 x, an olive tint only.
+        c = self.inputs["palettes"]["bg_themes"]["sidecave"]["grass"]["colors"]
+        self.assertTrue(0.5 <= self._lum(c[1]) / self._lum(c[0]) <= 0.75, c)
+        self.assertLess(self._lum(c[2]), self._lum(c[1]) - 0.1)
+        self.assertLess(self._lum(c[3]), 0.12)
+        r, g, b = (int(c[1][k:k + 2], 16) for k in (1, 3, 5))
+        self.assertTrue(g > r > b, c[1])                                      # olive, not grey
+
     # places outside the dungeons: (area, flag) -> theme (reverse_engineering/notes/areas.md)
     PLACES = {
         "castle": [(0x30, 0), (0x31, 0)], "simon": [(0x32, 0), (0x33, 0)], "lycaeum_grounds": [(0x51, 0)],
@@ -396,6 +460,37 @@ class TablesTest(unittest.TestCase):
         off = GL.file_offset(*GL.DIGIT_FONT)
         with self.assertRaises(dx_patch.PatchError):              # not a solid colour-3 glyph: refuse
             dx_patch.gold_digits(orig[:off] + b"\xff\x00" + orig[off + 2:])
+
+    def test_gold_digits_counters_stay_light(self):
+        # QA round 1, issue 6: the drop shadow filled the counter of the zero (and its slash gap) with
+        # dark pixels, so the gold "10" read as "19" at 1x. The shadow is only drawn outside the glyph.
+        from ultima_rov_dx import dx_patch
+        if not ROM.is_file():
+            self.skipTest("original ROM not present")
+        orig = ROM.read_bytes()
+        g = dx_patch.gold_digits(orig)
+        font = orig[GL.file_offset(*GL.DIGIT_FONT):][:len(g)]
+
+        def grid(tile, data):
+            return [[(data[16 * tile + 2 * y + 1] >> (7 - x) & 1) << 1 | (data[16 * tile + 2 * y] >> (7 - x) & 1)
+                     for x in range(8)] for y in range(8)]
+
+        for t in range(len(GL.DIGIT_TILES)):
+            px = grid(t, g)
+            body = [[(font[16 * t + 2 * y] >> (7 - x)) & 1 for x in range(8)] for y in range(8)]
+            outside = dx_patch._outside([font[16 * t + 2 * y] for y in range(8)])
+            for y in range(8):
+                for x in range(8):
+                    if px[y][x] == 3:                                   # every shadow pixel is outside the glyph
+                        self.assertEqual(body[y][x], 0)
+                        self.assertTrue(outside[y] >> (7 - x) & 1, (t, y, x))
+        zero = grid(0, g)
+        # the zero: counter and slash gap are light (colour 0 / the glyph's own colour 1), no dark pixel inside
+        for y in range(1, 6):
+            self.assertNotIn(3, zero[y][2:5], y)
+        self.assertEqual(sum(row.count(0) for row in zero[1:6]), 5 * 8 - sum(1 for r in zero[1:6] for v in r if v))
+        # digits with counters keep them open (4, 6, 8, 9, 0); a solid "1" keeps its shadow
+        self.assertTrue(any(v == 3 for row in grid(1, g) for v in row))
 
     def test_hero_palettes(self):
         # one OBJ palette 0 per champion ($D133 order) + portrait colours for BG palettes 1-4

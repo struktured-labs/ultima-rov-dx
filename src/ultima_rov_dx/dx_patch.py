@@ -93,10 +93,29 @@ def _index(names: list[str], name: str, what: str) -> int:
     return names.index(name)
 
 
+def _outside(rows: list[int]) -> list[int]:
+    """Per row, the bitmask of empty pixels of an 8x8 glyph reachable from outside the tile
+    (4-connected flood fill from every empty pixel on the tile border): the inside of counters
+    (0, 4, 6, 8, 9) and the gap of the slash in the zero are not."""
+    seen = [0] * 8
+    stack = [(y, x) for y in range(8) for x in range(8) if (y in (0, 7) or x in (0, 7))
+             and not (rows[y] >> (7 - x)) & 1]
+    while stack:
+        y, x = stack.pop()
+        if not (0 <= y < 8 and 0 <= x < 8) or (rows[y] >> (7 - x)) & 1 or (seen[y] >> (7 - x)) & 1:
+            continue
+        seen[y] |= 1 << (7 - x)
+        stack += [(y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)]
+    return seen
+
+
 def gold_digits(original: bytes) -> bytes:
     """Side-panel digits $E8-$F1 redrawn for VRAM bank 1: the font's solid
     colour-3 glyphs become colour 1 (bright gold) with a colour-3 drop shadow
-    one pixel right and down (the glyphs leave column 7 and row 7 free)."""
+    one pixel right and down (the glyphs leave column 7 and row 7 free).
+    The shadow is only drawn on the outside of the glyph: inside a counter or in
+    the gap of the zero's slash it filled the light gap with dark pixels, so at 1x
+    the "0" read as a solid dark "9" (QA round 1, issue 6)."""
     off = GL.file_offset(*GL.DIGIT_FONT)
     src = original[off:off + 16 * len(GL.DIGIT_TILES)]
     out = bytearray()
@@ -110,9 +129,10 @@ def gold_digits(original: bytes) -> bytes:
             rows.append(lo)
         if rows[7] or any(r & 1 for r in rows):
             raise PatchError(f"digit font tile {t}: no room for the shadow")
+        outside = _outside(rows)
         for y in range(8):
             body = rows[y]
-            shadow = ((rows[y - 1] >> 1) if y else 0) & ~body & 0xFF
+            shadow = ((rows[y - 1] >> 1) if y else 0) & ~body & outside[y] & 0xFF
             out += bytes([body | shadow, shadow])   # colour 1 = lo only, colour 3 = both planes
     return bytes(out)
 

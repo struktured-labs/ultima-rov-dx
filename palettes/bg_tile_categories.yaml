@@ -97,7 +97,7 @@ area_themes:
     metatile_palettes: {earth: [0x23]}
   dishonor:                      # The Cavern of Dishonor (5, area 04 cell $51; $D13E = 1)
     areas_alt: [0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20,
-                0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28]
+                0x21, 0x22, 0x23, 0x24, 0x25, 0x27, 0x28]
     metatile_palettes: {earth: [0x23]}
   selfishness:                   # The Cavern of Selfishness (6, area 03 cell $3B)
     areas: [0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x40,
@@ -111,7 +111,8 @@ area_themes:
     areas_alt: [0x44, 0x47, 0x48, 0x49, 0x4A, 0x4B, 0x4C, 0x4D, 0x4E, 0x4F, 0x50, 0x51, 0x52,
                 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x5B, 0x5C, 0x5D, 0x5E, 0x5F,
                 0x60, 0x61, 0x62, 0x63, 0x64, 0x65]
-    metatile_palettes: {earth: [0x23]}
+    metatile_palettes: {earth: [0x23, 0x24, 0x3C]}   # + the spotted lava blocks ($24) and spiky mounds ($3C): grey in the
+                                                      # original, so ember rust-brown here, not bright orange (fire)
   # --- places outside the eight dungeons (reverse_engineering/notes/areas.md) ---
   overworld:                     # overworld regions 02-05, Lord British's throne room 00, the Abyss isle 46*:
     surface: true                # base colours with the panel's colour 0 (A/B icons, notes/menu.md)
@@ -160,6 +161,9 @@ area_themes:
     areas: []
   parade:
     areas: []
+  dishonor_maze:                 # Dishonor's hidden brick maze (area 26*): same colours as dishonor, but the
+    areas_alt: [0x26]            # brick floor (graphic $0D, "stone" elsewhere: the pebbled floors of $1C/$21/$23)
+    metatile_palettes: {earth: [0x23, 0x0D]}   # shares the brick walls' palette, as the original draws them alike
 
 # Theme used by dungeon title cards (bank 7 $4619) and the entrance cutscene
 # (bank 7 $4692); the area theme returns when the next area loads.

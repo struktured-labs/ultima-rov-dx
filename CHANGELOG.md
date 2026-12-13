@@ -2,6 +2,35 @@
 
 ## [Unreleased]
 
+### Fixed (playtest QA round 1: value-matched colours, 2026-12-13)
+
+Palette-only changes (plus one VRAM bank 1 glyph tweak); DMG mode is untouched.
+
+- Cavern of Dishonor area 26* (hidden brick maze): the original draws the walls
+  (graphic $08) and the brick floor ($0D) alike, so you have to find the path by
+  walking. Red walls on a pink floor gave it away. The area now has its own
+  theme, dishonor_maze (listed last: a theme inserted before the Abyss shifted
+  its colours to the base set), with the same colours as Dishonor and graphic
+  $0D on the walls' earth palette. Other Dishonor rooms keep the stone floor
+  (graphic $0D is also the pebbled floor patch in 1C/21/23).
+- The Abyss's spotted blocks ($24, bright orange fire palette) and spiky mounds
+  ($3C) were mid-grey / dark in the original: they now use the Abyss earth
+  palette (ember rust-brown, shade 1 about 0.6 x the floor, near-black spots and
+  outline). Other dungeons keep the fire palette for them.
+- Cavern of Injustice: the same spotted blocks were #F0A048 on a floor of nearly
+  the same brightness. Fire shade 1 is now #B85C28 (burnt orange at about 0.6 x
+  the floor), so the blocks read as dark lava again. Traps and drops keep
+  shades 2 and 3.
+- Side caves (0_29 and the other side cave): the dark hatched rock ($1C, grass
+  palette) had shade 1 as bright as the tan floor (#98B050). The grass palette is
+  now #587430 / #304810 there, so the hatch keeps its value contrast.
+- Side-panel gold digits: the drop shadow is only drawn on the outside of each
+  glyph. It used to fill the zero's counter and slash gap with dark pixels, so
+  "10" read as "19" at 1x.
+- Not changed: the hostile whirlwind sprite (OBJ tiles $3C-$47, wand-fire palette 7)
+  shares its graphic and palette with the wand fireball and the weapon sprites,
+  so it cannot be darkened without recolouring the player's weapons.
+
 ### Fixed (rare orange hit flash, 2026-12-13)
 
 - The map hit flash no longer shows as an orange/red sprite on the rare frames
