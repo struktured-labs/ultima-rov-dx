@@ -228,6 +228,8 @@ X_BANDS         equ $D140   ; 22: entries touching each 8-line band (line + 16) 
 X_BANK          equ 4
 X_TRIGGER       equ $40     ; NAT_DIRTY bit (palette 6: a harmless re-sync) that makes W2Pal call SyncDirtyX
 HERO_DX         equ $6000   ; bank 9: the four champions' walk tiles ($180 each), face holes filled (builder)
+HERO_ATK_DX     equ $6600   ; bank 9: the four champions' attack-pose tiles ($C0 each), face holes filled (builder)
+HERO_ATK_SRC    equ $4000   ; bank 3: the original attack-pose tiles (3 x 64 per champion)
 HERO_GFX_SRC    equ $4300   ; bank 3: original walk tiles, $180 per champion ($D133)
 HERO_GFX_CONT   equ $6FCA   ; bank 3 $6FC7 after `ld hl,$4300`
 HERO_GFX_DONE   equ $3D6B   ; bank 0: `ld a,1; ld [$2100],a; ret` after the six 64-byte copies
@@ -4138,6 +4140,8 @@ XPrioEnd:
 ; address in banks 3 and 9: the write to $2100 switches banks under it.
 section patch_hero_gfx, $EFC7, $6FC7     ; bank 3 $6FC7: ld hl,$4300
         jp HeroGfx3
+section patch_atk_gfx, $1989, $1989     ; bank 0 $1989: call COPY64 (attack-pose frame)
+        call AtkGfx3
 section bank3_hero, $FF60, $7F60
 HeroGfx3:
         ldh a, [HR_CGB]
@@ -4193,4 +4197,22 @@ HeroGfx3:
         ld a, 3
         ld [MBC_BANK], a                ; bank 3 again (same code)
         jp HERO_DIRECT_DONE
+
+; Attack poses (tile $E0 group): bank 0 $1926 picks the champion's 64-byte frame
+; in bank 3 ($4000 + $C0 x champion + $40 x facing), maps bank 3 and calls
+; COPY64 at 0:$1989 (to $8E00, 2P $8BC0). CGB: the same frame from HERO_ATK_DX
+; in bank 9, face holes in shade 1 (dx_patch.hero_faces). DMG: COPY64 as before.
+AtkGfx3:
+        ldh a, [HR_CGB]
+        or a
+        jp z, COPY64
+        ld a, 9
+        ld [MBC_BANK], a                ; from here on: bank 9's copy
+        ld a, d
+        add high(HERO_ATK_DX - HERO_ATK_SRC)
+        ld d, a
+        call COPY64
+        ld a, 3
+        ld [MBC_BANK], a                ; bank 3 again (same code), as the caller left it
+        ret
 HeroGfx3End:

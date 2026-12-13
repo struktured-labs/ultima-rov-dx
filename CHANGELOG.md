@@ -19,6 +19,16 @@
 - Fallback frames still draw overlapping sprites in CGB OAM order (no XPrio9
   copy): sorting needs more time than is left in VBlank there.
 
+### Fixed (see-through faces in the attack poses, 2026-12-13)
+
+- Champion attack poses (tiles $E0-$E3) no longer have see-through faces on
+  DX floors. The COPY64 call at bank 0 $1989 now goes through AtkGfx3 (bank 3
+  free space, mirrored in bank 9): on CGB it copies the same frame from
+  HERO_ATK_DX (bank 9 $6600, built by dx_patch.hero_faces with
+  HERO_ATK_FACE_BOX), where the enclosed face holes are shade 1. All four
+  champions, side and down frames (plus gaps in the hair or helmet of
+  back views). DMG keeps the original tiles (pixel-identical).
+
 ### Fixed (hero "fighting" rocks, face holes and orange hit flash, 2026-11-21)
 
 - Overlapping sprites now follow the original DMG priority (by X) instead of
