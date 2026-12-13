@@ -213,6 +213,7 @@ NAT_ORD         equ $D300   ; base classes in allocation order
 NAT_N           equ $D3F0   ; their count
 NAT_NPCS        equ $D200   ; 16: classes of the loaded named-NPC slots (allocated after the others)
 SYNC_MODE       equ 8       ; TierFar mode: SyncDirty8
+FB_SYNC_MODE    equ $18     ; SYNC_MODE + bit 4: XApply9 runs FbHide9 (W2Pal fallback, Prep8 skipped)
 ; WRAM bank 4 (unused by the game): DMG sprite priority (XPrio9 / XApply9)
 X_OAM           equ $D000   ; 160: the shadow OAM re-ordered for the second DMA (page aligned)
 X_PEND          equ $D0A0   ; 1 = X_OAM is this frame's OAM (Prep8 built it), second DMA due
@@ -220,6 +221,8 @@ X_N             equ $D0A1   ; visible entries in X_L
 X_FLAGS         equ $D0A2   ; bit 0 = overlapping entries re-ordered, bit 1 = OBP1 flash hidden
 X_KY            equ $D0A3   ; Y of the entry being inserted
 X_MODE          equ $D0A4   ; LCD_MODE copy (0 = map)
+X_FLASH         equ $D0A5   ; frames left of a recent map hit flash (XPrio9 saw OBP1 entries): FbHide9 scans OAM
+FLASH_HOLD      equ 64      ; X_FLASH after a prepped frame with a flash (it blinks: on and off frames)
 X_L             equ $D100   ; 40: shadow-OAM offsets of the visible entries
 X_BANDS         equ $D140   ; 22: entries touching each 8-line band (line + 16) >> 3
 X_BANK          equ 4
@@ -1779,9 +1782,8 @@ W2Pal:
         ldh a, [rOBP1]
         inc hl
         cp [hl]
-        jr z, .knight
 .obj:
-        call SyncOBJ
+        call nz, SyncOBJ
 .knight:
         ldh a, [PARADE_ON]              ; creature colours changed with the LCD
         ld c, a                         ; on (Prep8, parade page): those CRAM
@@ -1794,6 +1796,8 @@ W2Pal:
         ld a, [PREP_DONE]               ; Prep8 coloured the shadow OAM at the
         or a                            ; game's idle wait: the DMA carried it
         ret nz
+        ld c, FB_SYNC_MODE              ; fallback: XApply9 hides the map hit
+        call TierFar                    ; flash in OAM first (FbHide9)
         ld hl, $FE00
 ; HL = OAM page: $FE00 after the DMA (fallback), $C000 from Prep8 (which
 ; clears the palette bits first). An entry whose palette bits are already
@@ -3848,6 +3852,16 @@ XPrio9:
         ld e, a
         cp 160
         jr nz, .g
+        ld a, [X_FLAGS]                 ; X_FLASH: FLASH_HOLD while the map
+        and 2                           ; hit flash is on, then counts down
+        ld a, FLASH_HOLD
+        jr nz, .fl
+        ld a, [X_FLASH]
+        or a
+        jr z, .fl
+        dec a
+.fl:
+        ld [X_FLASH], a
         ld a, c
         ld [X_N], a
         cp 11
@@ -4042,6 +4056,8 @@ XCopy4:
 ; SyncDirtyX (W2Pal right after the DMA, SVBK = 2): the copy replaces OAM
 ; when Prep8 built it for this DMA and LY is still in VBlank. Keeps BC, DE.
 XApply9:
+        bit 4, c
+        jr nz, FbHide9
         ld a, [PREP_DONE]
         or a
         ret z
@@ -4063,6 +4079,51 @@ XApply9:
 .x:
         ld a, 2
         ldh [rSVBK], a
+        ret
+; Fallback (W2Pal, C = FB_SYNC_MODE: Prep8 was skipped because the game's
+; idle wait came at LY PREP_LY-145, so no XPrio9 copy exists for this DMA and
+; W2Pal colours OAM itself): on map screens an OBP1 entry is the DMG hit flash
+; (OBP1 = $00 there, the floor colour), which OamPass would draw in OBP1_PAL =
+; the fire palette (a one-frame orange flash). Hide it (Y = 0) in OAM, as
+; XCopy4 does in the copy; OamPass then skips it. SVBK = 2, in VBlank right
+; after the game's DMA. Scans only while X_FLASH says a flash is on (it lasts
+; many frames), so fallback frames without one keep their VBlank time for
+; OamPass. Keeps BC, DE.
+FbHide9:
+        ld a, [LCD_MODE]
+        or a
+        ret nz
+        ld a, X_BANK                    ; only while a flash is recent (XPrio9 of
+        ldh [rSVBK], a                  ; the prepped frames before): the scan
+        ld a, [X_FLASH]                 ; costs ~4 lines of this VBlank
+        ld l, a
+        ld a, 2
+        ldh [rSVBK], a
+        ld a, l
+        or a
+        ret z
+        xor a
+        push bc
+        push de
+        ld hl, $FE03
+        ld de, 4
+        ld b, 40
+.l:
+        bit 4, [hl]
+        jr z, .n
+        dec l
+        dec l
+        dec l
+        ld [hl], a
+        inc l
+        inc l
+        inc l
+.n:
+        add hl, de
+        dec b
+        jr nz, .l
+        pop de
+        pop bc
         ret
 XPrioEnd:
 
