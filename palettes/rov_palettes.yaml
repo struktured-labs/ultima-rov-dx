@@ -466,7 +466,11 @@ rune_menu:
 # the tiles use them: 1 straw (fletching, boomerang face, fire core), 2 wood
 # (arrow shaft, boomerang edge, axe), 3 dark rust (arrowhead, bolt, whip, fire
 # edge). The fireball (shades 1 and 3 only) stays yellow with a red-brown edge.
-wand_fire: ["#FFFFFF", "#F8E088", "#B07038", "#B03418"]
+# The Cave of Pride shooter statues' arrow volleys (streak tiles $28-$2F: shade-3
+# heads, shade 1/2 shafts) share this palette; shade 3 is a dark rust (black on
+# DMG) so they read as wooden arrows with dark heads, not red fire streaks
+# (was #B03418, 2026-12-13).
+wand_fire: ["#FFFFFF", "#F8E088", "#B07038", "#5C1C0C"]
 
 # Colours for a DMG palette whose four shades are alike (BGP/OBP $00 = blank
 # white, $FF = black): every CGB palette gets the same colour, so blanking

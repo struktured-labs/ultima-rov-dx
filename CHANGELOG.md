@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Changed (Cave of Pride arrow volleys, 2026-12-13)
+
+- The shooter statues' arrow volleys in the Cave of Pride (streak tiles
+  $28-$2F, OBJ palette 7 via the weapon range) now read as wooden arrows with
+  dark heads instead of red/orange fire streaks. The weapon palette's shade 3
+  (arrowheads; black on DMG) goes from red #B03418 to dark rust #5C1C0C;
+  shafts keep straw/wood. Champion arrowheads, bolts and the whip share the
+  darker shade, and the wand fireball's edge is a darker red-brown.
+
 ### Fixed (hero "fighting" rocks, face holes and orange hit flash, 2026-11-21)
 
 - Overlapping sprites now follow the original DMG priority (by X) instead of
