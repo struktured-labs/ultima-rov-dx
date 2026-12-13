@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### Fixed (rare orange hit flash, 2026-12-13)
+
+- The map hit flash no longer shows as an orange/red sprite on the rare frames
+  where Prep8 is skipped. Root cause: Prep8 (palette bits + the XPrio9 copy
+  that hides OBP1 entries) runs at the game's idle wait only when LY < 128, so
+  it cannot run into VBlank. On heavy logic frames the wait comes at LY 128-145
+  (about 0.1% of map frames measured), and W2Pal's fallback OamPass colours OAM
+  itself, drawing OBP1 entries in OBP1_PAL (the fire palette on maps).
+  The fallback now calls TierFar mode FB_SYNC_MODE first: XApply9 runs FbHide9
+  (bank 9), which sets Y = 0 on map OBP1 entries in OAM (as XCopy4 does in the
+  copy), only while X_FLASH (kept by XPrio9 on prepped frames: 64 frames after
+  the last flash) says a flash is on. The scan takes under 2 lines (double
+  speed), so fallback frames without a flash keep their VBlank time.
+  Two bytes of W2Pal (call nz, SyncOBJ) make room in the full WRAM2 image.
+- Fallback frames still draw overlapping sprites in CGB OAM order (no XPrio9
+  copy): sorting needs more time than is left in VBlank there.
+
 ### Fixed (hero "fighting" rocks, face holes and orange hit flash, 2026-11-21)
 
 - Overlapping sprites now follow the original DMG priority (by X) instead of

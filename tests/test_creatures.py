@@ -382,5 +382,58 @@ class NaturalRuntimeTest(unittest.TestCase):
         self.assertEqual(c.mem[S["PARADE_CUR"]], lists[4] & 0xFF)
 
 
+    def test_fallback_hides_map_hit_flash(self):
+        # Prep8 skipped (idle wait at LY PREP_LY-145): W2Pal colours OAM itself. On map screens
+        # the OBP1 hit flash (the floor colour on DMG) is hidden in OAM first (FbHide9 through
+        # XApply9, TierFar mode FB_SYNC_MODE) instead of drawn in the fire palette (orange)
+        S = self.S
+        flash = {4, 5, 17}
+        oam = [[16 + 3 * s, 8 + s, 0x80 + 2 * s, 0x10 if s in flash else s & 7] for s in range(40)]
+
+        def run(entry, x_flash, mode, c_reg=0):
+            c = self.cpu()
+            c.wram[2][S["LCD_MODE"] - 0xD000] = mode
+            c.wram[S["X_BANK"]][S["X_FLASH"] - 0xD000] = x_flash
+            c.mem[0xFE00:0xFEA0] = bytes(b for e in oam for b in e)
+            c.c, c.d, c.e = c_reg, 0x34, 0x56
+            cycles = self.call(c, entry, 9, b=0x12)
+            got = [list(c.mem[0xFE00 + 4 * s:0xFE04 + 4 * s]) for s in range(40)]
+            self.assertEqual((c.svbk, c.b, c.c, c.d, c.e), (2, 0x12, c_reg, 0x34, 0x56))
+            return got, cycles
+
+        got, cycles = run(S["FbHide9"], 5, 0)
+        self.assertEqual([s for s in range(40) if got[s] != oam[s]], sorted(flash))
+        self.assertTrue(all(got[s] == [0] + oam[s][1:] for s in flash))
+        self.assertLess(cycles, 4 * 228)                                    # < 4 lines (double speed)
+        got, _ = run(S["XApply9"], 5, 0, S["FB_SYNC_MODE"])                 # the W2Pal route
+        self.assertEqual([s for s in range(40) if got[s] != oam[s]], sorted(flash))
+        for x_flash, mode in ((0, 0), (5, 4)):                              # no recent flash / not a map
+            got, cycles = run(S["FbHide9"], x_flash, mode)
+            self.assertEqual(got, oam)
+            self.assertLess(cycles, 60)
+        self.assertEqual(S["FB_SYNC_MODE"], S["SYNC_MODE"] | 0x10)
+        # W2Pal: the fallback calls it right before OamPass on $FE00
+        img = GL.file_offset(8, S["W2_IMAGE_ROM"])
+        at = img + S["OamPass"] - 0xD000 - 8
+        tf = S["TierFar"]
+        self.assertEqual(self.out[at:at + 8], bytes([0x0E, S["FB_SYNC_MODE"], 0xCD, tf & 0xFF, tf >> 8, 0x21, 0x00, 0xFE]))
+
+    def test_xprio_keeps_flash_recent(self):
+        # XPrio9 (prepped frames) sets X_FLASH while a map OBP1 entry is on screen, then counts down
+        S = self.S
+        c = self.cpu()
+        c.wram[2][S["LCD_MODE"] - 0xD000] = 0
+        xf = S["X_FLASH"] - 0xD000
+        c.mem[0xC000:0xC0A0] = bytes(160)
+        c.mem[0xC010:0xC014] = bytes([60, 40, 0x84, 0x10])                  # one flash entry
+        self.call(c, S["XPrio9"], 9)
+        self.assertEqual(c.wram[S["X_BANK"]][xf], S["FLASH_HOLD"])
+        c.mem[0xC013] = 0x00                                                # flash off
+        self.call(c, S["XPrio9"], 9)
+        self.assertEqual(c.wram[S["X_BANK"]][xf], S["FLASH_HOLD"] - 1)
+        c.wram[S["X_BANK"]][xf] = 0
+        self.call(c, S["XPrio9"], 9)
+        self.assertEqual(c.wram[S["X_BANK"]][xf], 0)
+
 if __name__ == "__main__":
     unittest.main()
