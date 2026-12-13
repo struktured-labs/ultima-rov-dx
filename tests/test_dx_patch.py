@@ -117,6 +117,19 @@ class TablesTest(unittest.TestCase):
             self.assertEqual(theme["water"]["colors"], boat, name)
 
 
+    def test_weapon_palette_arrowheads_dark(self):
+        # OBJ palette 7 on map screens (champion weapons, Pride shooter arrow volleys
+        # $28-$2F): shade 3 (arrowheads, DMG black) is a dark rust, clearly darker than
+        # the wood shade 2, so arrows in flight read as wooden arrows, not red fire
+        fire = self.inputs["palettes"]["wand_fire"]
+        lum = lambda h: (0.2126 * int(h[1:3], 16) + 0.7152 * int(h[3:5], 16) + 0.0722 * int(h[5:7], 16)) / 255
+        rgb = lambda h: [int(h[i:i + 2], 16) for i in (1, 3, 5)]
+        self.assertLess(lum(fire[3]), 0.2)
+        self.assertLess(lum(fire[3]), lum(fire[2]) - 0.15)
+        self.assertGreater(lum(fire[1]), lum(fire[2]) + 0.25)
+        r, g, b = rgb(fire[3])
+        self.assertTrue(r > g > b, fire[3])                    # warm (rust), not grey or blue
+
     def test_key_and_rock_item_palettes(self):
         # heart key red (fire), star key and lamp gold, rock grey (stone); Selfishness boulders grey
         ip = self.inputs["bg_categories"]["item_palettes"]
