@@ -659,12 +659,8 @@ creatures:
     ids: [0x28]
     colors: ["#FFFFFF", "#D8E8F8", "#6880A8", "#182840"]
     why: blue-grey shark
-  sea_serpent:  # $10, overworld sea and the Abyss
-    ids: [0x10]
-    colors: ["#FFFFFF", "#B8F0E0", "#30A090", "#082C28"]
-    why: teal sea serpent
-  dragon:       # $00 / $06 head / $3C body: the Abyss dragons (bosses)
-    ids: [0x00, 0x06, 0x3C]
+  dragon:       # $00/$06 heads, $10/$3C wings/body, $12/$3E tails: both 3-part Abyss dragons
+    ids: [0x00, 0x06, 0x10, 0x12, 0x3C, 0x3E]
     colors: ["#FFFFFF", "#F8C070", "#C83820", "#380808"]
     why: red dragon, golden belly
   hooded_mage:  # $2E (template A2B, 127 HP; also loaded beside bats in many rooms)

@@ -82,7 +82,9 @@ FREE_SPACE: tuple[tuple[int, int], ...] = (
     (file_offset(2, 0x7F34), 0xCC),   # bank 2 $7F34-$7FFF ($FF padding): AllocHook + TIER_TAB
     (file_offset(7, 0x7FF8), 0x08),   # bank 7 $7FF8-$7FFF ($FF padding after the ending text): ParadeLoad
 )
+BANK1_FREE = (file_offset(1, 0x7ED5), file_offset(1, 0x7EDB))   # $FF padding: Far8Slot
 BANK2_FREE = (file_offset(2, 0x7F34), file_offset(2, 0x8000))
+BANK7_DISSOLVE_FREE = (file_offset(7, 0x54EB), file_offset(7, 0x54FB))  # $FF padding: DissolveCopy
 BANK7_FREE = (file_offset(7, 0x7FF8), file_offset(7, 0x8000))
 BANK3_FREE = (file_offset(3, 0x7F59), file_offset(3, 0x8000))   # $FF padding: HeroGfx3
 
@@ -132,6 +134,16 @@ HOOKS: tuple[Hook, ...] = (
          "call $01A9 in the metatile slot loader -> call Far8Slot"),
     Hook("hud_icons", 0x04E6, bytes.fromhex("cda9013e01ea0021c9"),
          "tail of $04C1 (A/B item icons -> tiles $F8-$FF): call $01A9; ld a,1; ld [$2100],a; ret -> call $01A9; jp HudTramp"),
+    # #5 CGB double-speed timing: 256-iter CPU busy-wait and LY==$91 frame-delay loops
+    Hook("delay_256", 0x0739, bytes.fromhex("af3d20fdc9"), "CPU 256-iter delay -> Delay256 (2x on CGB)"),
+    Hook("ly91_137c", 0x137C, bytes.fromhex("cddc02"), "intro/delay LY==$91 wait -> WaitNextLy91"),
+    Hook("ly91_1506", 0x1506, bytes.fromhex("cddc02"), "intro/delay LY==$91 wait -> WaitNextLy91"),
+    Hook("ly91_1867", 0x1867, bytes.fromhex("cddc02"), "intro/delay LY==$91 wait -> WaitNextLy91"),
+    Hook("ly91_19fd", 0x19FD, bytes.fromhex("cddc02"), "intro/delay LY==$91 wait -> WaitNextLy91"),
+    Hook("ly91_5367", file_offset(1, 0x5367), bytes.fromhex("cddc02"), "bank 1 LY==$91 wait -> WaitNextLy91"),
+    Hook("ly91_540e", file_offset(1, 0x540E), bytes.fromhex("cddc02"), "bank 1 LY==$91 wait -> WaitNextLy91"),
+    # #10 Black Knight visor holes on 0_04 pier (PEOPLE_GFX 1:$5F12)
+    Hook("bk_gfx",    0x2969, bytes.fromhex("cda901"), "sprite loader frame 0 -> BkGfx0 (Black Knight visor fill)"),
     Hook("cell_redraw", file_offset(1, 0x544E), bytes.fromhex("cd80065d7cd62957cddc02cd6c547dc61f6f3e008c677bc61f5f3e008a572a121c7e12c9"),
          "bank1 $544E: one metatile copied from the shadow map ($C1xx) to $98xx in VBlank (map redraw "
          "after a ship voyage / scroll step), no attributes -> same copy, then W2Cell writes the 4 attributes"),

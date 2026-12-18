@@ -229,6 +229,10 @@ X_BANK          equ 4
 X_TRIGGER       equ $40     ; NAT_DIRTY bit (palette 6: a harmless re-sync) that makes W2Pal call SyncDirtyX
 HERO_DX         equ $6000   ; bank 9: the four champions' walk tiles ($180 each), face holes filled (builder)
 HERO_ATK_DX     equ $6600   ; bank 9: the four champions' attack-pose tiles ($C0 each), face holes filled (builder)
+BK_DX           equ $6900   ; bank 9: Black Knight ($52) tiles (128B), visor/helmet holes filled (builder)
+BK_GFX_SRC      equ $5F12   ; bank 1: original Black Knight tiles (PEOPLE_GFX + 9 x 128)
+THRONE_ON       equ $DB38   ; WRAM2: 1 = ending throne room (kneeling champion's sword uses OBJ pal 1)
+THRONE_RET      equ $4AE4   ; bank 7 $4AE3 LCD-on return address (ending_throne scene)
 HERO_ATK_SRC    equ $4000   ; bank 3: the original attack-pose tiles (3 x 64 per champion)
 HERO_GFX_SRC    equ $4300   ; bank 3: original walk tiles, $180 per champion ($D133)
 HERO_GFX_CONT   equ $6FCA   ; bank 3 $6FC7 after `ld hl,$4300`
@@ -272,6 +276,10 @@ Far8:                                   ; A = routine index, caller AF on stack
         pop af
         ret
 
+section wait_ly_go, $001D, $001D       ; tail of bank0_a ($001D-$001F): jump to $02DC
+WaitNextLy91Go:
+        jp $02DC
+
 section rst20, $0020, $0020            ; rst $20: logo dissolve copy (bank7:$4BD1)
         jp DissolveCopy
 section rst20b, $0023, $0023           ; rst $20 padding
@@ -291,6 +299,13 @@ LcdOnTitle:                             ; A = new LCDC value; LUT mode from it:
 HudExit:                                ; $0035: back from W2Hud (A = 1)
         ldh [rSVBK], a
         ret
+
+section rst38, $0038, $0038             ; $0038-$003F: wait for NEXT LY == $91 (CGB double-speed fix)
+WaitNextLy91:
+        ldh a, [rLY]
+        cp $91
+        jr z, WaitNextLy91
+        jr WaitNextLy91Go
 
 ; Idle-wait hook: the main loop's halt wait ($1EE7 `xor a; ldh [$FF8E],a`)
 ; and $02EA (wait for the VBlank flag: `ldh a,[rLCDC]; or a`, its `ret z`
@@ -356,9 +371,8 @@ LcdOnGame:                              ; rst $28: A = new LCDC value
 LcdOnCommon:
         ldh [HR_LCDMODE], a
         ldh a, [HR_CGB]
-        or a
+        add a
         jr z, .dmg
-        ld a, 2
         ldh [rSVBK], a
         call W2LcdOn                    ; (saves BC, DE, HL itself)
         ld a, 1
@@ -372,9 +386,8 @@ MetaHook:                               ; $066B: A = tile, HL = map address
         call .orig
         push af
         ldh a, [HR_CGB]
-        or a
+        add a
         jr z, .skip
-        ld a, 2
         ldh [rSVBK], a
         call W2MetaW                    ; (saves BC, DE, HL itself)
         ld a, 1
@@ -387,23 +400,27 @@ MetaHook:                               ; $066B: A = tile, HL = map address
         add $02
         jp META_CONT
 
-Far8Slot:                               ; bank1:$4F6C replaces call $01A9
-        call Far8SlotInner
-        jp COPY64
-
-DissolveCopy:                           ; bank7:$4BD1 `ld a,[hl]; ld [de],a`
-        ld a, [hl]                      ; copies map $98xx -> $9Cxx (LCD on,
-        ld [de], a                      ; in VBlank); mirror the attribute
+Delay256:                               ; 0:$0739 CPU delay: 2x iterations on CGB double speed
         ldh a, [HR_CGB]
         or a
-        ret z
-        ld a, 1                         ; (KEY1 reads $80/$FE: never assume)
-        ldh [rVBK], a
-        ld a, [hl]
-        ld [de], a
+        jr z, .one
+        call .one
+.one:
         xor a
-        ldh [rVBK], a
+.d:
+        dec a
+        jr nz, .d
         ret
+
+BkGfx0:                                 ; 0:$2969 sprite copy: Black Knight visor fill on CGB
+        ld a, d
+        cp high(BK_GFX_SRC)             ; $5F only occurs in bank 1 PEOPLE_GFX
+        jr nz, .go
+        ld a, 9
+        ld [MBC_BANK], a
+        call BkGfx9
+.go:
+        jp COPY64
 
 AttrDone:                               ; end of translated attribute program
         xor a
@@ -412,17 +429,15 @@ AttrDone:                               ; end of translated attribute program
         ldh [rSVBK], a
         jp EXEC_RETURN
 
-HudTramp:                               ; tail of $04C1 (A/B item icons copied)
-        ld a, 1                         ; original: select bank 1, ret
+HudTramp:                               ; tail of $04C1 (A = 1 on entry)
         ld [MBC_BANK], a
         ldh a, [HR_CGB]
-        or a
+        add a
         ret z
         ld hl, $D125
         ld e, [hl]                      ; E = B item, D = A item
         inc l
         ld d, [hl]
-        inc a
         ldh [rSVBK], a
         jp W2Hud                        ; returns through HudExit
 
@@ -491,9 +506,8 @@ section patch_slot, $4F6C, $4F6C        ; bank1:$4F6C
         call Far8Slot
 section patch_hud_icons, $04E6, $04E6   ; $04E6: call $01A9; ld a,1; ld [$2100],a; ret
         call COPY64
+        ld a, 1
         jp HudTramp
-        nop
-        nop
         nop
 section patch_dissolve, $1CBD1, $4BD1   ; bank7:$4BD1
         rst $20
@@ -511,6 +525,42 @@ section patch_parade_first, $1C7F7, $47F7   ; ld de,$7ca6; call $49ee (first pag
         call ParadeLoad
 section patch_parade_page, $1C8D4, $48D4    ; pop de; call $49ee (next pages)
         call ParadeLoad
+section patch_delay256, $0739, $0739        ; 0:$0739 pure CPU delay (256x dec a)
+        jp Delay256
+        nop
+        nop
+section patch_ly_137c, $137C, $137C         ; frame-delay $02DC callers (CGB 2x fix)
+        call WaitNextLy91
+section patch_ly_1506, $1506, $1506
+        call WaitNextLy91
+section patch_ly_1867, $1867, $1867
+        call WaitNextLy91
+section patch_ly_19fd, $19FD, $19FD
+        call WaitNextLy91
+section patch_ly_5367, $5367, $5367         ; bank 1 $5367 scroll loop
+        call WaitNextLy91
+section patch_ly_540e, $540E, $540E         ; bank 1 $540E scroll loop
+        call WaitNextLy91
+section patch_bk_gfx, $2969, $2969          ; 0:$2968 sprite loader: Black Knight visor fill
+        call BkGfx0
+section bank1_slot, $7ED5, $7ED5            ; bank 1 $FF padding (8B)
+Far8Slot:                                   ; bank1:$4F6C replaces call $01A9
+        call Far8SlotInner
+        jp COPY64
+section bank7_dissolve, $1D4EB, $54EB       ; bank 7 $FF padding (27B)
+DissolveCopy:                               ; bank7:$4BD1 `ld a,[hl]; ld [de],a`
+        ld a, [hl]                          ; copies map $98xx -> $9Cxx (LCD on,
+        ld [de], a                          ; in VBlank); mirror the attribute
+        ldh a, [HR_CGB]
+        or a
+        ret z
+        ld a, 1                             ; (KEY1 reads $80/$FE: never assume)
+        ldh [rVBK], a
+        ld a, [hl]
+        ld [de], a
+        xor a
+        ldh [rVBK], a
+        ret
 section bank7_parade, $1FFF8, $7FF8         ; bank 7 $FF padding after the ending text
 ParadeLoad:
         ld a, e
@@ -950,6 +1000,12 @@ Brand:
 ; next area). Returns A = the caller's bank (from BANK_SIG).
 SceneHook:
         push bc
+        push hl
+        ld d, h
+        ld e, l
+        ld hl, ThroneObj9
+        call Far9                       ; ending throne room: steel sword palette in OBJ pal 1
+        pop hl
         call DlgPortrait8               ; talk dialog: per-speaker portrait colours
         ld a, h                         ; the attract-loop parade: its sprites
         cp high(PARADE_RET)             ; take their gameplay colours
@@ -1127,8 +1183,12 @@ TierScan8:
         jp nz, FillAttrs8
         bit 3, c
         jp nz, SyncDirtyX
+        ld a, [LCD_MODE]
+        or a
+        jp nz, ThroneOam8
         call TierCore
         jp SigBank
+
 ; SYNC_MODE: the re-ordered OAM (XPrio9) goes in first, right after the DMA.
 SyncDirtyX:
         ld hl, XApply9
@@ -1246,6 +1306,7 @@ Bank8CodeEnd:
 
 ; bank 8 $5400-$55FF (between the WRAM2 image and PICTURE_LUT)
 section bank8b, $21400, $5400
+
 ; C = 2 (W2Prep: the game's idle waits $1EE7 / $02EA, main code, outside
 ; VBlank, shadow OAM final for the next DMA): the sprite palette bits go into
 ; the shadow OAM, so the DMA itself carries them and the VBlank hook skips
@@ -1365,13 +1426,9 @@ SyncDirty8:
         ld hl, ParadeStep9              ; preload the next page's colours
         call Far9
 .s:
-        ldh a, [PARADE_ON]              ; window: LY 144-145 on maps, 144-147
-        add a                           ; in the parade (its hook runs at 146)
-        add 2
-        ld e, a
-        ldh a, [rLY]
-        sub 144
-        cp e
+        ldh a, [rLY]                    ; window: LY 144-147 on maps (past XApply9's
+        sub 144                         ; second DMA) and in the parade (1 pal/frame)
+        cp 4
         jr nc, .x
         ldh a, [NAT_DIRTY]
         or a
@@ -1651,6 +1708,10 @@ Bank8bEnd:
 ; bank 8) so a 2ca3353 save state, which leaves $DFF8-$DFFF as $FF, cannot
 ; paint the rune icons with VRAM bank 1 and flips (blank boxes).
 section bank8_rune, $23CC1, $7CC1
+ThroneOam8:
+        ld hl, ThroneOam9
+        call Far9
+        jp SigBank
 RunePalInit:
         ld hl, RUNE_PAL_ROM
         ld de, RUNE_OBJ_PAL
@@ -2923,8 +2984,7 @@ TierFar:
 W2AfterDmaT:
         ld a, [LCD_MODE]
         or a
-        ret nz
-        call LiveFloor
+        call z, LiveFloor
         ld c, 0
         jr TierFar
 
@@ -3811,6 +3871,7 @@ Bank9End:
 ; could pick others.
 section bank9_xprio, $25000, $5000
 XPrio9:
+
         push bc
         ld a, [LCD_MODE]
         ld b, a
@@ -4127,6 +4188,73 @@ FbHide9:
         pop de
         pop bc
         ret
+; Ending throne room (7:$4AE3): DE = LCD-on return address (SVBK = 2).
+; Build OBJ palette 1 = champion palette 0 with steel-grey shade 2 (#8890A0).
+ThroneOam9:                             ; #11 ending_throne: kneeling sword tile $2E -> OBJ pal 1
+        ld a, [THRONE_ON]
+        or a
+        ret z
+        ld hl, $FE02
+        ld c, 40
+.th:
+        ld a, [hl+]
+        cp $2E
+        jr nz, .thn
+        ld a, [hl]
+        and $F8
+        or 1
+        ld [hl], a
+.thn:
+        inc l
+        inc l
+        inc l
+        dec c
+        jr nz, .th
+        ret
+ThroneObj9:
+        xor a
+        ld [THRONE_ON], a
+        ld a, d
+        cp high(THRONE_RET)
+        ret nz
+        ld a, e
+        cp low(THRONE_RET)
+        ret nz
+        ld a, 1
+        ld [THRONE_ON], a
+        ld hl, BASE_OBJ
+        ld de, BASE_OBJ + 8
+        ld b, 8
+.thc:
+        ld a, [hl+]
+        ld [de], a
+        inc e
+        dec b
+        jr nz, .thc
+        ld hl, BASE_OBJ + 8 + 4
+        ld a, $51
+        ld [hl+], a
+        ld a, $52
+        ld [hl], a
+        ld a, [LAST_OBP0]
+        cpl
+        ld [LAST_OBP0], a
+        ret
+; Bank 9 helper for BkGfx0 (D == high(BK_GFX_SRC), bank 1 was mapped).
+; If DE == BK_GFX_SRC ($5F12 = Black Knight), point DE at BK_DX in bank 9;
+; otherwise restore bank 1 through 0:$2990 (bank 0 stays mapped after the
+; bank switch, so the ret runs in bank 0; a ret inside bank 9 would execute bank 1 code).
+BkGfx9:
+        ldh a, [HR_CGB]
+        or a
+        jr z, .orig
+        ld a, e
+        cp low(BK_GFX_SRC)
+        jr nz, .orig
+        ld de, BK_DX
+        ret
+.orig:
+        jp $2990                        ; bank 0: ld a,1; ld [$2100],a; ret (a ret here would run in bank 1)
 XPrioEnd:
 
 ; ======================================================== champion faces

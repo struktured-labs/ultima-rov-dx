@@ -83,10 +83,10 @@ class CreatureTableTest(unittest.TestCase):
         self.assertEqual(a.colors[2], CR._enc(self.pal["ship"]["colors"], "ship"))
         self.assertNotIn(folk, a.pal)                                       # no townsfolk loaded: no folk palette
         # seven classes: the last shares its nearest-coloured loaded class; variants merged first
-        ids = [0x14, 0x0A, 0x16, 0x04, 0x2A, 0x28, 0x10]
+        ids = [0x14, 0x0A, 0x16, 0x04, 0x2A, 0x28, 0x34]
         a = CR.allocate(cr, ids, 7)
         self.assertEqual(len(a.shared), 1)
-        last = cr.class_of_key(0x10)
+        last = cr.class_of_key(0x34)
         self.assertIn(a.pal[last], range(1, 7))
         self.assertEqual(sorted(a.colors), [1, 2, 3, 4, 5, 6])
 

@@ -29,8 +29,8 @@ MP_SETS = 16      # dx.asm MP_SETS: distinct metatile palette maps (METAPAL), sh
 SLOT_SURFACE, SLOT_MAP, SLOT_ENTRANCE, SLOT_UI = 0, 1, 2, 3   # WRAM slots (dx.asm SLOT_MAP = 1)
 
 # Windows that assembled sections may occupy (file offsets, inclusive-exclusive).
-FREE_WINDOWS = [(0x0003, 0x0038), (0x0043, 0x0048), (0x004B, 0x0050), (0x0051, 0x0058), (0x005B, 0x0060), (0x0061, 0x0100), GL.BANK2_FREE,
-                GL.BANK7_FREE, GL.BANK3_FREE,
+FREE_WINDOWS = [(0x0003, 0x0040), (0x0043, 0x0048), (0x004B, 0x0050), (0x0051, 0x0058), (0x005B, 0x0060), (0x0061, 0x0100), GL.BANK2_FREE,
+                (0x7ED5, 0x7EDD), (0x1D4EB, 0x1D506), GL.BANK7_FREE, GL.BANK3_FREE,
                 (0x20000, 0x40000)]
 
 
@@ -733,7 +733,7 @@ def hero_faces(original: bytes, gfx: tuple[int, int] = GL.HERO_GFX, length: int 
     bytes per champion) with the face holes in shade 1: transparent regions enclosed
     by the sprite inside the champion's box (rows, cols)."""
     base = GL.file_offset(*gfx)
-    out = bytearray(original[base:base + 4 * length])
+    out = bytearray(original[base:base + len(boxes) * length])
     for hero, ((r0, r1), (c0, c1)) in enumerate(boxes):
         for frame in range(length // 64):
             t0 = hero * length + frame * 64
@@ -1043,6 +1043,12 @@ def build(original: bytes, pal_data: dict[str, Any], bg_cat: dict[str, Any], obj
         raise PatchError("HERO_ATK_DX layout")
     put(GL.file_offset(9, syms["HERO_ATK_DX"]),
         hero_faces(original, GL.HERO_ATK_GFX, GL.HERO_ATK_LEN, GL.HERO_ATK_FACE_BOX), "HERO_ATK_DX")
+    bk_src = (GL.PEOPLE_GFX[0], GL.PEOPLE_GFX[1] + ((0x52 & 0x3E) >> 1) * 128)
+    if (syms["BK_GFX_SRC"] != bk_src[1] or syms["BK_DX"] < syms["HERO_ATK_DX"] + 4 * GL.HERO_ATK_LEN
+            or syms["BK_DX"] + 128 > syms["NAT_KEY_CLASS"]):
+        raise PatchError("BK_DX layout")
+    put(GL.file_offset(9, syms["BK_DX"]),
+        hero_faces(original, bk_src, 128, (((0, 10), (5, 11)),)), "BK_DX")
     w2(syms["SLOTPAL"], bytes([t.metapal[0]] * 16), "SLOTPAL")
     put(GL.file_offset(GL.DX_RUNTIME_BANK, syms["LUT_TITLE_ROM"]), t.lut_title, "LUT_TITLE_ROM")
     if syms["HERO_BG"] != syms["LUT_GAME"]:

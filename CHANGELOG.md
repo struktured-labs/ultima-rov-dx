@@ -2,6 +2,38 @@
 
 ## [Unreleased]
 
+### Fixed (playtest QA round 2, 2026-12-17)
+
+- #5 CGB double-speed timing: DX runs the CGB CPU at double speed, so the
+  CPU-timed waits ran about twice as fast (castle intro 227 frames vs 257 in the
+  original on SameBoy). The 256-iteration delay at 0:`$0739` now runs twice on CGB,
+  and the frame-delay callers of the LY-145 wait (0:`$137C`, `$1506`, `$1867`,
+  `$19FD`, bank 1 `$5367`, `$540E`) wait for the next LY `$91` instead of
+  returning within the same line. Gameplay walking and area transitions keep the
+  original frame counts.
+- #8 The gold sprite in 1_5C was the ghost (`$04`), not a thrown blade: `$12` and
+  `$3E` were listed as item "thrown blades" and took the gold item palette. They
+  are the dragon tail graphics (missile templates, HP 1 / damage 7 like `$10` /
+  `$3C`). With them moved to the dragon, 1_5C has room for the ghost's own pale
+  spectral-blue palette, the same as in every other area.
+- #9 Abyss lair dragons (1_65, also 1_61): the two 3-part dragons are built from
+  `$00/$06` heads, `$10/$3C` body/wings and `$12/$3E` tails. `$10` was a teal
+  "sea serpent" and `$12`/`$3E` gold items, so one dragon was teal with a gold
+  tail. All six graphics now use the red dragon palette.
+- #10 Black Knight on the 0_04 pier: grass/water showed through the visor holes
+  (colour 0). The loader at 0:`$2969` now copies filled tiles from bank 9
+  `BK_DX` on CGB (same hole fill as the champion faces). The DMG path restores
+  bank 1 through 0:`$2990` so the return runs in bank 0; an earlier version
+  returned inside bank 9 after mapping bank 1 and hung DMG loads of the Black
+  Knight areas (0_04, 0_0B, 0_36).
+- #11 Ending throne room: the kneeling champion's sword tile `$2E` used the
+  hero's OBJ palette 0 (green). In that scene it is moved to OBJ palette 1, a
+  copy of the champion palette with shade 2 steel grey.
+- #7 Not changed: the troll sprite (`$22`, large `$24/$26`) shows mossy
+  green-grey, slate blue or rust red. The monster templates give those three
+  groups 1-2, 15-17 and 25 contact damage, so the colours are the intended
+  tougher-variant shades, not per-area colours.
+
 ### Fixed (playtest QA round 1: value-matched colours, 2026-12-13)
 
 Palette-only changes (plus one VRAM bank 1 glyph tweak); DMG mode is untouched.

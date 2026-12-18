@@ -910,12 +910,14 @@ class RealRomBuildTest(unittest.TestCase):
         self.assertEqual(self.out[0x1EE7:0x1EEB], bytes([0xCD, tramp & 0xFF, tramp >> 8, 0x76]))  # main loop: then halt
 
     def test_only_expected_bytes_change(self):
-        allowed = set(range(0x0003, 0x0038)) | set(range(0x0061, 0x0100)) | {0x143, 0x148, 0x14D, 0x14E, 0x14F}
+        allowed = set(range(0x0003, 0x0040)) | set(range(0x0061, 0x0100)) | {0x143, 0x148, 0x14D, 0x14E, 0x14F}
         allowed |= set(range(0x0043, 0x0048)) | set(range(0x004B, 0x0050)) | set(range(0x0051, 0x0058)) | set(range(0x005B, 0x0060))  # vector padding
         for h in GL.HOOKS:
             allowed |= set(range(h.offset, h.offset + len(h.preimage)))
+        allowed |= set(range(*GL.BANK1_FREE))           # Far8Slot (was $FF fill)
         allowed |= set(range(*GL.BANK2_FREE))           # AllocHook + TIER_TAB (was $FF fill)
         allowed |= set(range(*GL.BANK7_FREE))           # ParadeLoad (was $FF fill)
+        allowed |= set(range(*GL.BANK7_DISSOLVE_FREE))  # DissolveCopy (was $FF fill)
         allowed |= set(range(*GL.BANK3_FREE))           # HeroGfx3 (was $FF fill)
         for h, _, _ in GL.PORTRAIT_REMAPS:              # portrait shade remaps (Finn, Zoltan)
             allowed |= set(range(h.offset, h.offset + len(h.preimage)))
