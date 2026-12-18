@@ -153,14 +153,14 @@ class CreatureTableTest(unittest.TestCase):
         self.assertEqual(sorted(a.colors), [1, 2, 3, 4, 5, 6])
         self.assertFalse(a.shared)
         # seven: creatures, royal, item first; folk goes in before the NPCs; the NPC left over wears folk
-        a = CR.allocate(cr, [0x40, 0x0A, 0x14, 0x16, 0x4C, 0x08, 0x5C], 7)
+        a = CR.allocate(cr, [0x40, 0x0A, 0x14, 0x16, 0x4C, 0x18, 0x5C], 7)
         self.assertEqual(a.pal[cls("folk")], 6)
         self.assertEqual((a.pal[cls("sherry")], a.pal[cls("dr_cat")]), (6, 6))
         self.assertEqual((a.objpal[0x40], a.objpal[0x5C]), (6, 6))
         for n in ("bat", "rat", "spider", "royal", "item"):
             self.assertIn(a.pal[cls(n)], range(1, 6), n)
         # generic folk already loaded: NPCs past palette 6 share it
-        a = CR.allocate(cr, [0x42, 0x0A, 0x14, 0x16, 0x4C, 0x08, 0x5C], 7)
+        a = CR.allocate(cr, [0x42, 0x0A, 0x14, 0x16, 0x4C, 0x18, 0x5C], 7)
         self.assertEqual(a.pal[cls("dr_cat")], a.pal[cls("folk")])
 
 

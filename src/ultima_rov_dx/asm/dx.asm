@@ -1121,7 +1121,7 @@ SceneHook:
         cpl
         ld [LAST_OBP0], a
         jr .done
-.tint:                                  ; title card: UI palette of this dungeon
+.tint:                                  ; title card: UI palette of this dungeon + red hearts in BG pal 6
         ldh a, [HR_CARD]
         and $0F
         add a
@@ -1139,6 +1139,7 @@ SceneHook:
         inc e
         dec b
         jr nz, .tn
+        call CardHearts8
         jr .reload
 .done:
         pop bc
@@ -1724,6 +1725,11 @@ RunePalInit:
         dec c
         jr nz, .cp
         jp RuneMenu8
+CardHearts8:
+        ld a, [CARD_UI]
+        ld e, a
+        ld hl, CardHearts9
+        jp Far9
 RunePalInitEnd:
 
 ; ======================================================== WRAM bank 2 image
@@ -4190,16 +4196,22 @@ FbHide9:
         ret
 ; Ending throne room (7:$4AE3): DE = LCD-on return address (SVBK = 2).
 ; Build OBJ palette 1 = champion palette 0 with steel-grey shade 2 (#8890A0).
-ThroneOam9:                             ; #11 ending_throne: kneeling sword tile $2E -> OBJ pal 1
+ThroneOam9:                             ; #11 ending_throne: sword ($2E) + Mariah's staff ($2A/$2E) -> OBJ pal 1
         ld a, [THRONE_ON]
         or a
         ret z
+        ld b, a
         ld hl, $FE02
         ld c, 40
 .th:
         ld a, [hl+]
         cp $2E
+        jr z, .ths
+        bit 1, b                        ; THRONE_ON == 2 (Mariah): upper staff tile $2A too
+        jr z, .thn
+        cp $2A
         jr nz, .thn
+.ths:
         ld a, [hl]
         and $F8
         or 1
@@ -4220,8 +4232,6 @@ ThroneObj9:
         ld a, e
         cp low(THRONE_RET)
         ret nz
-        ld a, 1
-        ld [THRONE_ON], a
         ld hl, BASE_OBJ
         ld de, BASE_OBJ + 8
         ld b, 8
@@ -4232,10 +4242,24 @@ ThroneObj9:
         dec b
         jr nz, .thc
         ld hl, BASE_OBJ + 8 + 4
+        ld a, [HERO_CACHED]
+        or a
+        jr z, .thm
+        ld a, 1                         ; Iolo/Dupre/Shamino: steel-grey sword (#8890A0) on $2E
+        ld [THRONE_ON], a
         ld a, $51
         ld [hl+], a
         ld a, $52
         ld [hl], a
+        jr .thd
+.thm:
+        ld a, 2                         ; Mariah: warm wood-brown mage staff (#986838) on $2A + $2E
+        ld [THRONE_ON], a
+        ld a, $B3
+        ld [hl+], a
+        ld a, $1D
+        ld [hl], a
+.thd:
         ld a, [LAST_OBP0]
         cpl
         ld [LAST_OBP0], a
@@ -4244,6 +4268,31 @@ ThroneObj9:
 ; If DE == BK_GFX_SRC ($5F12 = Black Knight), point DE at BK_DX in bank 9;
 ; otherwise restore bank 1 through 0:$2990 (bank 0 stays mapped after the
 ; bank switch, so the ret runs in bank 0; a ret inside bank 9 would execute bank 1 code).
+; #15 dungeon title cards (7:$4619): map full heart ($F4) to BG palette 6
+; (unused on title cards) with the card's own dark background (E = CARD_UI)
+; and red heart colours so side-panel hearts stay red on every dungeon card.
+CardHearts9:
+        ld a, 6
+        ld [LUT + $F4], a
+        ld l, e
+        ld h, high(BASE_BG)
+        ld de, BASE_BG + 6 * 8
+        ld a, [hl+]                     ; colour 0 = this dungeon title card's dark background
+        ld [de], a
+        inc e
+        ld a, [hl]
+        ld [de], a
+        inc e
+        ld hl, .cols
+        ld b, 6
+.hc:
+        ld a, [hl+]
+        ld [de], a
+        inc e
+        dec b
+        jr nz, .hc
+        ret
+.cols:  db $11, $3E, $BD, $10, $4F, $08 ; #888078 grey, #E82820 red heart, #781414 ruby outline
 BkGfx9:
         ldh a, [HR_CGB]
         or a

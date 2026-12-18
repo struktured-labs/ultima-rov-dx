@@ -2,6 +2,36 @@
 
 ## [Unreleased]
 
+### Fixed (playtest QA round 3, 2026-12-18)
+
+- #12 Ending attract-loop Parade ("YOUR FOES", p4 Skeletons & p5 Wisps): both
+  sprites draw their main body/rays in DMG shade 2 (`skeleton` `$1A` had 86
+  shade-2 pixels at `#C0B490`; `wisp` `$08` fell back to `obj_palettes.item`
+  with shade 2 at `#E8B030`), washing out against the pale parade sky.
+  `creatures.skeleton` now uses dark warm-grey shade 2 (`#686050`) and
+  charcoal outline (`#1C1814`), and `$08` has its own `creatures.wisp` entry
+  with dark amber-bronze rays (`#6C5418`) around a golden core (`#FFF088`),
+  restoring original DMG contrast.
+- #13 Abyss 1_64 sea-serpents (`snake` tier-1 variant `A3A`, 27 damage):
+  replaced the bright orange-yellow palette (`#F8D060/#D03828/#300808`) with a
+  natural dark teal-slate sea-serpent palette (`#88B8B0/#386468/#0C181C`)
+  matching DMG shade brightness and near-black outlines.
+- #14 Character Select & Start Menu portraits (Mariah & Iolo): updated Mariah's
+  and Iolo's 1-palette hero portrait colours so all four champions share warm
+  natural skin tones and crisp dark outlines (Mariah: warm skin with dark
+  plum-charcoal outline `#2C1428` instead of monochrome purple; Iolo: warm skin
+  with dark espresso-brown beard/outline `#2C1C10` instead of olive-green).
+- #15 Dungeon title card hearts (7:`$4619`, Cavern of Hatred & all dungeons):
+  `CardHearts8` / `CardHearts9` now map the side-panel full heart tile `$F4`
+  to BG palette 6 (unused on title cards) using the dungeon card's own dark
+  background plus vivid red heart fill (`#E82820`) and deep ruby outline
+  (`#781414`), keeping side-panel hearts red on every dungeon title card.
+- #11 note (Mariah's throne-room staff): `ThroneObj9` / `ThroneOam9` now set
+  `THRONE_ON = 2` for Mariah (`HERO_CACHED == 0`), colouring both halves of
+  her kneeling mage staff (`$2A` and `$2E`) with warm wood-brown (`#986838`)
+  in OBJ palette 1 while keeping Iolo's steel-grey sword (`$2E`) and Dupre /
+  Shamino unchanged.
+
 ### Fixed (playtest QA round 2, 2026-12-17)
 
 - #5 CGB double-speed timing: DX runs the CGB CPU at double speed, so the

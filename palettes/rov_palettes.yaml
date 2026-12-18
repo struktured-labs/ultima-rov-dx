@@ -47,10 +47,10 @@ ship: { colors: ["#FFFFFF", "#FFFCEC", "#7C5428", "#1C1008"] }
 heroes:
   - name: Mariah     # Mariah the Mage of Moonglow: violet robes, pale lilac light shade
     sprite:   ["#FFFFFF", "#F4E0F4", "#9048D0", "#281048"]
-    portrait: ["#FFF8E8", "#F8D8C8", "#B87898", "#401860"]
+    portrait: ["#FFF8E8", "#F4C8A8", "#A86C58", "#2C1428"]
   - name: Iolo       # Iolo the Bard of Britain: forest green, dark hair and beard
     sprite:   ["#FFFFFF", "#FFE0C0", "#48A848", "#20281C"]
-    portrait: ["#FFF8E8", "#F0C8A0", "#A08050", "#1C4020"]
+    portrait: ["#FFF8E8", "#F0C4A0", "#A46C48", "#2C1C10"]
   - name: Dupre      # Dupre the swordsman of Jhelom, the only champion in armour: steel and red
     sprite:   ["#FFFFFF", "#E0E4F0", "#C83830", "#181828"]
     portrait: ["#FFF8E8", "#F0C0A0", "#B05C48", "#481414"]
@@ -604,8 +604,8 @@ creatures:
     why: black-violet giant spider with red eyes and markings
   skeleton:     # $1A (large: $1C $1E) "Skeletons"
     ids: [0x1A, 0x1C, 0x1E]
-    colors: ["#FFFFFF", "#F8F0D8", "#C0B490", "#40382C"]
-    why: old bone
+    colors: ["#FFFFFF", "#ECE4D0", "#686050", "#1C1814"]
+    why: old bone with dark warm-grey shade 2 and charcoal outline (issue #12)
     variants:
       - colors: ["#FFFFFF", "#FFD8C8", "#C85848", "#401010"]
         why: "A21/A40/B10 (25 damage vs 15): blood-red bones"
@@ -630,8 +630,8 @@ creatures:
     colors: ["#FFFFFF", "#F0E080", "#A08830", "#302408"]
     why: sand-yellow viper
     variants:
-      - colors: ["#FFFFFF", "#F8D060", "#D03828", "#300808"]
-        why: "A3A (27 damage vs 8): red-and-gold coral snake"
+      - colors: ["#FFFFFF", "#88B8B0", "#386468", "#0C181C"]
+        why: "A3A (27 damage vs 8, Abyss 1_64): dark teal-slate sea serpent matching DMG contrast (issue #13)"
   centipede:    # $32 (notes called it worm; the sprite is a long many-legged body)
     ids: [0x32]
     colors: ["#FFFFFF", "#F8D080", "#C86828", "#381808"]
@@ -647,6 +647,10 @@ creatures:
     ids: [0x02]
     colors: ["#FFFFFF", "#D0C0E0", "#605078", "#100818"]
     why: shadowy violet-black
+  wisp:         # $08 "Wisps" (parade + dungeons; rays are shade 2, no shade 3)
+    ids: [0x08]
+    colors: ["#FFFFFF", "#FFF088", "#6C5418", "#201408"]
+    why: golden energy wisp with dark amber-bronze rays matching DMG shade-2 contrast (issue #12)
   cyclops:      # $34 (large: $36 $38) "Cyclops"
     ids: [0x34, 0x36, 0x38]
     colors: ["#FFFFFF", "#FFD8C0", "#C87860", "#401810"]
